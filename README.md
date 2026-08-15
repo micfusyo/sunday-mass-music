@@ -128,4 +128,5 @@ python3 tests/test_jianpu.py
 
 ## 授權
 
-alphaTab（MPL 2.0）與 sonivox.sf2 音源屬各自作者；本專案其餘部分可自由使用。
+本專案以 **MIT License** 授權（見 [LICENSE](LICENSE) 檔），可自由使用、修改與散布。
+曲目資料與樂譜 PDF 之著作權屬原作者／台灣主教團禮儀及聖樂委員會聖樂組，僅供教會禮儀與個人學習用途，請勿用於商業販售或公開散布。alphaTab（MPL 2.0）與 sonivox.sf2 音源屬各自作者。
