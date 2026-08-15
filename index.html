@@ -1,0 +1,317 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>主日彌撒歌曲播放程式</title>
+<link rel="stylesheet" href="css/styles.css?v=2">
+</head>
+<body>
+<div id="app">
+  <header id="topbar">
+    <button id="btn-back" class="icon-btn" title="返回" hidden>‹</button>
+    <h1 id="topbar-title">主日彌撒歌曲播放程式</h1>
+    <div id="topbar-right"></div>
+  </header>
+
+  <!-- ============ 主頁：四大選卡 ============ -->
+  <main id="view-home" class="view">
+    <p class="page-hint">請選擇年度，進入主日 / 節日選曲</p>
+    <div id="home-cards" class="card-grid"></div>
+    <div id="home-stats" class="stats"></div>
+    <div id="home-clean"></div>
+    <div id="home-legal" class="legal">
+      <p><strong>版權聲明：</strong>本程式為免費、非營利之個人使用工具，所有功能與輸出均可自由使用。曲目資料與樂譜 PDF 之來源為台灣主教團禮儀及聖樂委員會聖樂組官方網站（openmind.catholic.org.tw），相關著作權歸原作者／該委員會所有；本程式僅供教會禮儀與個人練習用途，請勿用於商業販售或公開散布。</p>
+      <p><strong>免責聲明：</strong>本程式及其輸出（MusicXML、簡譜轉譜結果、OCR 辨識等）均以「現況」提供，不保證正確、完整或無瑕疵。使用者應自行核對原譜並承擔使用風險；因使用本程式或下載之檔案所生之任何直接或間接損害，作者恕不負擔賠償責任。</p>
+    </div>
+
+    <!-- ============ 留言板 ============ -->
+    <div id="home-board" class="board">
+      <h3 class="board-title">💬 留言板</h3>
+      <p class="board-hint">操作問題、功能建議或侵權處理，都可以在這裡留言。</p>
+      <div class="board-form">
+        <div class="board-form-row">
+          <select id="board-cat" title="留言類別">
+            <option value="操作問題">🛠 操作問題</option>
+            <option value="功能建議">💡 功能建議</option>
+            <option value="侵權處理">⚖ 侵權處理</option>
+          </select>
+          <input id="board-name" type="text" maxlength="30" placeholder="暱稱（選填）">
+          <button id="board-submit" class="btn primary">📮 送出留言</button>
+        </div>
+        <textarea id="board-content" rows="3" maxlength="2000" placeholder="請描述您的問題、建議或侵權事項…"></textarea>
+      </div>
+      <div id="board-list" class="board-list"></div>
+    </div>
+  </main>
+
+  <!-- ============ 主日 / 節日 選卡 ============ -->
+  <main id="view-sundays" class="view" hidden>
+    <h2 id="sundays-title" class="view-title"></h2>
+    <div id="sundays-cards" class="card-grid"></div>
+  </main>
+
+  <!-- ============ 選曲參考曲目 選卡（條列式） ============ -->
+  <main id="view-songs" class="view" hidden>
+    <h2 id="songs-title" class="view-title"></h2>
+    <p id="songs-notes" class="song-notes"></p>
+    <div id="songs-cards" class="card-grid song-grid"></div>
+    <div id="songs-bottom">
+      <div id="playlist-bar" hidden>
+        <span id="playlist-count" class="pl-count">播放清單（0 首）</span>
+        <button id="btn-pl-open" class="btn primary">▶ 播放清單</button>
+        <button id="btn-pl-clear" class="btn">清除</button>
+      </div>
+      <div id="songs-restore"></div>
+    </div>
+  </main>
+
+  <!-- ============ 播放清單 ============ -->
+  <main id="view-playlist" class="view" hidden>
+    <h2 id="playlist-title" class="view-title">播放清單</h2>
+    <div class="params-actions pl-actions">
+      <button id="btn-pl-playall" class="btn primary">▶ 依序播放全部</button>
+      <button id="btn-pl-clearall" class="btn">🗑 清空</button>
+    </div>
+    <div id="playlist-rows" class="playlist-rows"></div>
+  </main>
+
+  <!-- ============ 參數設置 ============ -->
+  <main id="view-params" class="view" hidden>
+    <h2 id="params-title" class="view-title"></h2>
+    <div class="params-box">
+      <h3 class="params-sub">曲目檔案（上傳）</h3>
+      <div class="file-row">
+        <div class="file-info">
+          <div class="file-label">樂譜 PDF（預覽用）</div>
+          <div class="file-state" id="file-pdf-state">尚未上傳</div>
+        </div>
+        <input type="file" id="file-pdf" accept=".pdf,application/pdf" hidden>
+        <button id="btn-upload-pdf" class="btn">⬆ 上傳 PDF</button>
+        <button id="btn-official-pdf" class="btn" title="從官方網站取得此曲 PDF，設為本曲樂譜（可預覽 / 列印）">⬇ 下載官方 PDF</button>
+        <button id="btn-del-pdf" class="btn danger" hidden>🗑 刪除</button>
+      </div>
+      <div class="file-row">
+        <div class="file-info">
+          <div class="file-label">MusicXML（播放用）</div>
+          <div class="file-state" id="file-mx-state">尚未上傳</div>
+        </div>
+        <input type="file" id="file-mx" accept=".musicxml,.xml,application/xml" hidden>
+        <button id="btn-upload-mx" class="btn">⬆ 上傳 MusicXML</button>
+        <button id="btn-del-mx" class="btn danger" hidden>🗑 刪除</button>
+      </div>
+      <div class="file-hint">PDF 用於預覽確認曲目；MusicXML 用於播放。
+        若 MusicXML 有指定樂器音色會優先採用，否則預設教堂管風琴。</div>
+    </div>
+    <div class="params-box">
+      <div class="param-row">
+        <label for="p-instrument">主旋律樂器音色</label>
+        <select id="p-instrument"></select>
+        <div class="param-hint" id="p-instrument-hint"></div>
+      </div>
+      <div class="param-row">
+        <label for="p-volume">音量 <span id="p-volume-v">80</span>%</label>
+        <input type="range" id="p-volume" min="0" max="100" value="80">
+      </div>
+      <div class="param-row">
+        <label for="p-key">KEY 調整 <span id="p-key-v">0</span> 半音</label>
+        <input type="range" id="p-key" min="-7" max="7" value="0" step="1">
+      </div>
+      <div class="param-row">
+        <label for="p-speed">播放速度 <span id="p-speed-v">100</span>%</label>
+        <input type="range" id="p-speed" min="50" max="150" value="100" step="5">
+      </div>
+      <div class="param-row">
+        <label for="p-repeat">重複播放次數</label>
+        <select id="p-repeat">
+          <option value="1">1 次</option>
+          <option value="2">2 次</option>
+          <option value="3">3 次</option>
+          <option value="0">無限循環</option>
+        </select>
+      </div>
+      <div class="param-row">
+        <label>顯示內容</label>
+        <div class="checks">
+          <label><input type="checkbox" id="p-show-staff" checked> 五線譜</label>
+          <label><input type="checkbox" id="p-show-jianpu" checked> 簡譜</label>
+          <label><input type="checkbox" id="p-show-lyrics" checked> 歌詞</label>
+        </div>
+      </div>
+      <div class="param-row">
+        <label for="p-lyrics-size">歌詞字體大小 <span id="p-lyrics-size-v">220</span>%</label>
+        <input type="range" id="p-lyrics-size" min="120" max="400" value="220" step="10">
+      </div>
+      <div class="param-row">
+        <label for="p-autoscroll">播放時自動滾動跟隨</label>
+        <select id="p-autoscroll">
+          <option value="1">開啟</option>
+          <option value="0">關閉</option>
+        </select>
+      </div>
+      <div class="param-row">
+        <label for="p-return">播放結束後返回選曲列表</label>
+        <select id="p-return">
+          <option value="1">是</option>
+          <option value="0">否</option>
+        </select>
+      </div>
+    </div>
+    <div class="params-actions">
+      <button id="btn-param-save" class="btn">💾 僅儲存</button>
+      <button id="btn-param-play" class="btn primary">▶ 儲存並播放</button>
+      <button id="btn-param-playonly" class="btn" disabled>▶ 僅播放</button>
+      <button id="btn-open-converter" class="btn">🎼 轉譜工具</button>
+      <button id="btn-param-back" class="btn">← 返回</button>
+    </div>
+  </main>
+
+  <!-- ============ 轉譜工具 ============ -->
+  <main id="view-converter" class="view" hidden>
+    <h2 id="converter-title" class="view-title"></h2>
+    <div class="params-box">
+      <h3 class="params-sub">① 選擇轉換方式</h3>
+      <div class="conv-type-row">
+        <label class="conv-type">
+          <input type="radio" name="conv-type" value="jianpu" checked>
+          <span class="conv-type-title">簡譜轉譜（推薦）</span>
+          <span class="conv-type-desc">適用於簡譜（數字譜）掃描。以文字輸入簡譜，自動產生 MusicXML，可即時預覽與播放。</span>
+        </label>
+        <label class="conv-type">
+          <input type="radio" name="conv-type" value="staff">
+          <span class="conv-type-title">五線譜 OMR（保留原流程）</span>
+          <span class="conv-type-desc">適用於五線譜掃描。以外部 OMR 程式（Audiveris 等）辨識後匯入 MusicXML。</span>
+        </label>
+      </div>
+    </div>
+
+    <!-- 簡譜模式 -->
+    <div id="conv-jianpu" class="conv-mode">
+      <div class="params-box">
+        <h3 class="params-sub">② 原譜參考（右側 PDF，供抄譜對照）</h3>
+        <div id="conv-ref"><p>尚未上傳樂譜 PDF，請先到「參數設置」上傳，或直接輸入簡譜。</p></div>
+      </div>
+      <div class="params-box">
+        <h3 class="params-sub">③ 簡譜輸入 <span class="conv-fmt">格式：<code>K:C</code> <code>M:3/4</code> <code>T:84</code>　音符 <code>5</code>(1拍) <code>5-</code>(2拍) <code>5.</code>(附點) <code>5_</code>(八分) <code>1'</code>(高八度) <code>6,</code>(低八度) <code>0</code>(休止) <code>5~</code>(連音) <code>5{歌詞}</code></span></h3>
+        <textarea id="conv-input" rows="14" spellcheck="false" placeholder="# 曲名&#10;K:C&#10;M:4/4&#10;| 5 6 7 1' | 2' - 0 |&#10;| 5{歌} 6{詞} ... |&#10;"></textarea>
+        <div class="conv-actions">
+          <button id="btn-conv-ocr" class="btn" title="用 macOS Vision 辨識樂譜 PDF 第一頁，把簡譜數字預填進輸入框（僅支援 macOS）">📷 OCR 預填簡譜</button>
+          <button id="btn-conv-sample" class="btn">📄 載入範例</button>
+          <button id="btn-conv-preview" class="btn primary">👁 預覽並播放</button>
+          <button id="btn-conv-save" class="btn" disabled>💾 儲存為此曲 MusicXML</button>
+        </div>
+        <div id="conv-errors" class="conv-errors" hidden></div>
+      </div>
+    </div>
+
+    <!-- 五線譜模式 -->
+    <div id="conv-staff" class="conv-mode" hidden>
+      <div class="params-box">
+        <h3 class="params-sub">② 五線譜 OMR（保留原流程）</h3>
+        <ol class="conv-steps">
+          <li>用 Audiveris（或 MuseScore 等）開啟此曲的樂譜 PDF 進行光學辨識。</li>
+          <li>將辨識結果匯出為 MusicXML。</li>
+          <li>在此曲「參數設置」頁上傳 MusicXML；或放入 <code>library/musicxml/&lt;songId&gt;.musicxml</code> 後執行 <code>python3 tools/convert_to_musicxml.py</code> 重建索引。</li>
+        </ol>
+        <p class="file-hint">提示：主教團網站的曲目 PDF 多為簡譜掃描，Audiveris 只能辨識五線譜；若原譜是簡譜，請改用左側「簡譜轉譜」。</p>
+      </div>
+    </div>
+  </main>
+
+  <!-- ============ 播放頁（獨立全螢幕） ============ -->
+  <main id="view-play" class="view" hidden>
+    <div id="play-head">
+      <button id="btn-play-back" class="icon-btn dark" title="返回選曲參考曲目">‹</button>
+      <div class="play-id">
+        <div id="play-title"></div>
+        <div id="play-meta"></div>
+      </div>
+      <div id="play-controls">
+        <button id="btn-play-toggle" class="btn primary">▶ 播放</button>
+        <button id="btn-play-stop" class="btn">⏹ 停止</button>
+        <button id="btn-popup-toggle" class="btn">🎚 控制</button>
+      </div>
+    </div>
+    <div id="play-panels">
+      <section id="panel-staff" class="panel">
+        <div class="panel-label">五線譜</div>
+        <div id="at-root" class="hscroll"><div id="at-container"></div></div>
+      </section>
+      <section id="panel-jianpu" class="panel">
+        <div class="panel-label">簡譜</div>
+        <div id="jianpu-root" class="hscroll"></div>
+      </section>
+      <section id="panel-lyrics" class="panel">
+        <div class="panel-label">歌詞</div>
+        <div id="lyrics-root" class="hscroll"></div>
+      </section>
+      <div id="play-nomusic" hidden></div>
+      <div id="play-pdf" hidden>
+        <div class="panel-label">樂譜 PDF — 此曲尚未上傳 MusicXML，請看譜演唱</div>
+        <div id="play-pdf-frame-box"><iframe id="play-pdf-frame" title="樂譜 PDF"></iframe></div>
+        <div id="play-pdf-actions">
+          <button id="btn-play-next" class="btn primary" title="下一首（播放清單）">⏭ 下一首</button>
+        </div>
+      </div>
+    </div>
+  </main>
+</div>
+
+<!-- 自製確認對話框（取代原生 confirm，避免 WebView 卡死主執行緒） -->
+<div id="confirm-overlay" hidden>
+  <div id="confirm-box" role="dialog" aria-modal="true">
+    <div id="confirm-msg"></div>
+    <div id="confirm-actions">
+      <button id="confirm-no" class="btn">取消</button>
+      <button id="confirm-yes" class="btn danger">確定</button>
+    </div>
+  </div>
+</div>
+
+<!-- PDF 預覽遮罩（選曲列表「👁 預覽」按鈕用） -->
+<div id="pdf-overlay" hidden>
+  <div id="pdf-overlay-head">
+    <span id="pdf-overlay-title">樂譜 PDF</span>
+    <button id="pdf-overlay-close" class="icon-btn dark" title="關閉">✕</button>
+  </div>
+  <div id="pdf-overlay-body"></div>
+</div>
+
+<!-- 浮動控制面板 -->
+<div id="popup" hidden>
+  <div id="popup-head">
+    <span>播放控制</span>
+    <button id="popup-min" class="icon-btn">—</button>
+    <button id="popup-close" class="icon-btn">✕</button>
+  </div>
+  <div id="popup-body">
+    <div class="pp-row">
+      <span class="pp-label">音量</span>
+      <input type="range" id="pop-vol" min="0" max="100" value="80">
+      <span id="pop-vol-v" class="pp-val">80</span>
+    </div>
+    <div class="pp-row">
+      <span class="pp-label">KEY</span>
+      <input type="range" id="pop-key" min="-7" max="7" value="0" step="1">
+      <span id="pop-key-v" class="pp-val">0</span>
+    </div>
+    <div class="pp-row">
+      <span class="pp-label">速度</span>
+      <input type="range" id="pop-speed" min="50" max="150" value="100" step="5">
+      <span id="pop-speed-v" class="pp-val">100%</span>
+    </div>
+    <div class="pp-row">
+      <span class="pp-label">樂器</span>
+      <select id="pop-instrument"></select>
+    </div>
+  </div>
+</div>
+<button id="popup-mini" hidden title="播放控制">🎚</button>
+
+<div id="toast" hidden></div>
+
+<script src="vendor/alphaTab.min.js"></script>
+<script src="js/utils.js"></script>
+<script src="js/app.js?v=2"></script>
+</body>
+</html>

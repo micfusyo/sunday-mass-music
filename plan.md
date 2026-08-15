@@ -1,0 +1,185 @@
+# 主日彌撒歌曲播放程式 — 專案規格與進度
+
+> 最後更新：2026-08-14
+
+## 一、專案簡介
+
+為天主教會堂區設計的**主日彌撒歌曲播放程式**（Web App）。會眾可依年度（甲／乙／丙年）瀏覽「主日／節日」的選曲參考曲目，為每首曲目上傳**樂譜 PDF**（預覽用）與 **MusicXML**（播放用），並以五線譜、簡譜、歌詞三種面板同步播放。
+
+- 資料來源：台灣主教團禮儀及聖事委員會聖樂組《主日彌撒選曲參考曲目》（openmind.catholic.org.tw）
+- 語言：繁體中文（zh-Hant）
+- 部署方式：**純靜態網站 + Python 標準庫 HTTP 伺服器**，零依賴、無建置步驟
+
+## 二、技術規格
+
+### 執行方式
+
+```bash
+python3 serve.py [port]   # 預設 8000，瀏覽 http://127.0.0.1:8000/
+```
+
+### 前端（index.html + js/app.js + css/styles.css）
+
+六大畫面（以 JS 切換 view）：
+
+| 畫面 | 功能 |
+|---|---|
+| 主頁 | 四大選卡：甲年／乙年／丙年／所有曲目，底部顯示音樂庫統計 |
+| 主日/節日選卡 | 列出該年度全部主日／節日，支援名稱搜尋 |
+| 選曲參考曲目 | **條列式**列出該主日的選曲：勾選框（加入播放清單）＋曲名＋可/不可預覽・可/不可播放狀態＋五個操作按鈕（PDF 上傳／XML 上傳／參數設置／修改曲名／刪除曲目） |
+| 播放清單 | 勾選多首曲目組成播放清單，可單曲播放或**依序自動播放全部**（播完自動接續下一首，只播已上傳 MusicXML 者） |
+| 參數設置 | 上傳／刪除 PDF 與 MusicXML；調整播放參數；進入轉譜工具 |
+| 轉譜工具 | **選擇轉換方式（簡譜轉譜／五線譜 OMR）**，簡譜文字輸入、即時預覽播放、儲存為此曲 MusicXML |
+| 播放頁 | alphaTab 五線譜 + 簡譜 + 歌詞三面板同步播放 |
+
+**播放引擎**：alphaTab 1.8.4 + sonivox.sf2（vendored）。
+
+**播放參數（每首曲目獨立，存 localStorage，key = `massmusic.settings.<songId>`）**：
+
+- 樂器音色（10 種；預設「依譜面指示」，無指定則用管風琴 program 19，可從 MusicXML 的 midi-program 自動偵測）
+- 音量 0–100%、KEY 移調 ±7 半音、速度 50–150%、重複播放 1/2/3 次或無限
+- 顯示內容勾選：五線譜／簡譜／歌詞、歌詞字體大小 120–400%
+- 播放時自動捲動跟隨、播放結束後返回選曲列表
+
+**簡譜／歌詞面板**：由 MusicXML 即時推算——依調號 fifths 得主音，映射到 1–7 級數並以高低音點標示八度、依時值畫下底線、附歌詞逐字對齊；播放時依 beat 高亮、自動捲動。
+
+**轉譜工具**（`/api/jianpu-convert` 由伺服器端 Python 引擎處理）：
+
+- **簡譜轉譜（推薦）**：以文字記譜輸入簡譜（`K:` 調號、`M:` 拍號、`T:` 速度、`|` 小節、`5-` 時值、`1'`／`6,` 八度點、`0` 休止、`5~` 連音、`5{詞}` 歌詞）→ 自動產生 MusicXML → 進入播放頁完整預覽（五線譜＋簡譜＋歌詞，可試聽）→ 一鍵儲存為此曲 play.musicxml
+- **五線譜 OMR（保留原流程）**：顯示外部 Audiveris／MuseScore 辨識步驟，辨識結果可上傳或放入 `library/musicxml/` 後由 `convert_to_musicxml.py` 匯入
+
+### 後端（serve.py，純 stdlib）
+
+- 靜態伺服器（no-cache，開發友善）
+- 上傳 API：
+  - `GET /api/uploads` — 全部上傳狀態
+  - `POST /api/upload?songId=<12hex>&kind=pdf|musicxml&name=<原名>`（body 為檔案，上限 50MB）
+  - `DELETE /api/upload?songId=<12hex>&kind=pdf|musicxml`
+  - `GET /uploads/<songId>/preview.pdf | play.musicxml`
+- 轉譜 API：
+  - `POST /api/jianpu-convert`（JSON `{"text": "簡譜記譜"}`）→ `{ok, title, musicxml, warnings}`；記譜錯誤回 400 + 中文錯誤訊息
+- 檔案存於 `library/uploads/<songId>/`（`preview.pdf`、`play.musicxml`、`meta.json`）
+- 曲目 id = `sha1(pdf_url)` 前 12 hex
+
+### 資料結構
+
+- `data/library.json`：甲／乙／丙年 × 主日/節日 → 選曲清單（title + pdf url）＋「所有主日彌撒曲目」聚合視圖
+  - 甲年 65 個主日／1797 條、乙年 65／1696、丙年 68／1580
+- `library/index.json`：519 首**去重後**的唯一曲目（id → title、pdf、musicxml）
+- `library/pdfs/`：518 個下載的 PDF（sha1-12.pdf）
+- `library/musicxml/`：seed 曲目 MusicXML（目前 1 首：奇異恩典 `c23311c462c8.musicxml`）
+- `library/uploads/`：使用者上傳（測試曲 `c23311c462c8` = 奇異恩典）
+- `data/samples/jianpu_sample.txt`：簡譜記譜示範檔（奇異恩典）
+
+## 三、工具管線（tools/）
+
+| 工具 | 功能 |
+|---|---|
+| `jianpu_to_musicxml.py` | **簡譜專用轉檔程式**：文字簡譜記譜 → MusicXML（調號／拍號／八度／時值／歌詞／連音／束縛），支援 CLI 與 `convert()` 函式（serve.py 端點共用同一引擎） |
+| `convert_to_musicxml.py` | 建立 `library/index.json`：依 seed 表（曲名→檔名）與外部 OMR 匯入的 `library/musicxml/` 檔案連結 MusicXML（原掃描渲染已移除） |
+| `parse_library.py` | 抓取三個年度的選曲頁 HTML，解析表格 → `data/library.json`（原始 HTML 存 `data/raw/`） |
+| `download_pdfs.py` | 依 library.json 下載全部唯一 PDF → `library/pdfs/`（重試 3 次、驗證 %PDF 魔數） |
+| `render_pdf.py` | macOS sips + PIL 把 PDF 轉 PNG（目前無自動呼叫端，供未來 OCR／預覽需求） |
+| `ocr.swift` | macOS Vision OCR（zh-Hant + en-US），輸出 JSON（text + bounding box） |
+| `daemonize.py` | double-fork 脫離行程群組，背景啟動 serve.py:8123 |
+
+## 四、目前進度
+
+### ✅ 已完成
+
+- [x] 選曲資料爬取與解析：甲／乙／丙年全部主日（519 首唯一曲目）
+- [x] PDF 大量下載（518 份）
+- [x] 靜態伺服器 + 上傳／刪除 API（50MB 上限、meta.json）
+- [x] 前端六大畫面、導覽 stack、主日搜尋、狀態徽章
+- [x] alphaTab 播放 + 移調／速度／音量／重複
+- [x] 簡譜與歌詞面板（從 MusicXML 即時推算、播放高亮、自動捲動）
+- [x] 每曲參數設定（localStorage 持久化）＋浮動控制面板（可拖曳）
+- [x] 樂器自動偵測（MusicXML midi-program）
+- [x] **簡譜專用轉檔程式**（Python 引擎 + Web 介面 + `POST /api/jianpu-convert`）
+- [x] **轉換前選擇模式**：簡譜轉譜（推薦）／五線譜 OMR（保留原流程）
+- [x] 簡譜示範檔（奇異恩典）＋ 一鍵載入、即時預覽播放、儲存為此曲 MusicXML
+- [x] 原譜參考：優先顯示已上傳 PDF，其次 `library/pdfs/`，按需載入（不自動嵌入）
+- [x] 移除無效掃描資料（`library/scans/` 已刪除，管線不再產生）
+- [x] seed 機制就位：奇異恩典 MusicXML 置入 `library/musicxml/`，index.json 已連結
+- [x] **選曲列表改為條列式**：勾選框＋曲名＋狀態＋PDF/XML 上傳・參數・改名・刪除五按鈕（2026/8/14 想法）
+- [x] **播放清單**：跨主日勾選→底部工具列→播放清單頁→單曲播放／依序自動播放全部
+- [x] 曲名修改與刪除曲目（localStorage 持久化），提供「還原此主日」恢復隱藏曲目
+- [x] **列表按鈕調整**（2026/8/14 想法）：PDF／XML 上傳按鈕改為「👁 預覽」（有上傳 PDF 才啟用，遮罩內嵌檢視）；勾選框僅在「可預覽或可播放」時啟用
+- [x] **播放清單看譜模式**：僅可預覽的曲目在依序播放流程中改開 PDF 看譜演唱（⏭ 下一首接續）；播放清單頁按鈕動態顯示「▶ 播放／📄 看譜」
+- [x] **首頁版權與免責聲明**（2026/8/16）：主頁底部新增聲明區塊——版權聲明（免費非營利、資料來源為主教團聖樂組官網、僅供禮儀與練習用途）與免責聲明（以「現況」提供、不保證正確、損害不賠）
+- [x] **留言板**（2026/8/16）：主頁聲明下方新增簡易留言板——類別（🛠 操作問題／💡 功能建議／⚖ 侵權處理）＋暱稱（選填）＋內容，送出後即時顯示於列表（新的在前）；伺服器端點 `GET/POST/DELETE /api/messages`（存 `data/messages.json`，內容上限 2000 字、類別與暱稱驗證）；刪除用自製確認框；Ctrl/⌘+Enter 快捷送出；`.gitignore` 已排除留言檔
+
+### ⚠️ 待辦／可能方向
+
+- [x] **簡譜 OCR 半自動預填**（✅ 已實作 2026/8/15）：`ocr.swift`（macOS Vision）已整合——伺服器新端點 `POST /api/ocr-prefill?songId=<id>`（PDF 來源：已上傳→library/pdfs 快取→官網下載；`render_pdf.py` 轉第一頁 PNG→swift OCR→回傳 tokens）；轉譜工具新增「📷 OCR 預填簡譜」按鈕（無 PDF 時停用），前端 `assembleJianpuDigits`（utils.js，有單元測試）把 tokens 依行排序、過濾歌詞、取數字最多的一行預填進輸入框，使用者只需修正時值與高低音點；非 macOS／缺 swift／無 PDF 都有中文錯誤訊息。實測：奇異恩典掃描 PDF 辨識出 18 個 tokens（含數字與「•」高音點），瀏覽器預填「5 3 3 1 3」→ toast 提示修正；後續再升級：`ocrTokensToJianpu`（utils.js）依輸入框 `M:` 拍號把數字自動分小節（`| 5 6 7 1 | …`，以視覺 x 間隙偵測第一小節弱起），保留既有標頭行，toast 顯示音符與小節數；groupMeasures／ocrTokensToJianpu 各有單元測試，實測 M:3/4 → 5 音分成「| 5 3 | 3 1 3 |」預覽零警告
+- [x] 缺 1 首 PDF 已查明並修復（✅ 2026/8/15）：缺的是 `d752c524716c` 領主曲（劉志明《感恩禮讚》P.39）——官網連結 `Liu-Lent39.pdf` 本身已是死連結（404，2026/8/15 抓頁確認，單頁命名變體全 404）；改用同書範圍檔 `Liu-Lent36-40.pdf`（5 頁含 P.39）；實作「下載網址覆寫」`pdf_utils.PDF_URL_OVERRIDES`（曲目 id 不變，serve.py 的 `/api/official-pdf` 與 download_pdfs.py 皆採用）；`library/pdfs` 已補齊 519 份，端到端驗證通過
+- [x] 全量 PDF 連結健康檢查（✅ 2026/8/15）：新增 `tools/check_pdf_links.py`（12 執行緒並行，HEAD 後備 GET+Range 驗證 `%PDF` 魔數）對全部 519 首跑嚴格檢查——**ok 519｜死連結 0｜其他錯誤 0**；覆寫清單僅剩先前修復的 1 首（d752c524716c），其餘 518 首官方連結全部有效
+- [x] 記譜格式擴充（✅ 已實作 2026/8/15）：①反覆記號——小節開頭 `|:`／`||:`（forward repeat）、結尾 `:|`／`:||`（backward repeat），輸出 `<barline><repeat direction>`；②裝飾音——`^5` 倚音（MusicXML `<grace/>`，不佔拍、`^5_` 十六分）、`5t` 顫音（trill-mark）、`5>` 重音（accent）；③多段歌詞——`5{詞1/詞2}` 以 `/` 分隔，輸出多個 `<lyric number=1|2>`（alphaTab 顯示兩行、簡譜面板取第一段）；新增 `data/samples/jianpu_features.txt` 範例與 `tests/test_jianpu.py`（6 組零依賴測試全過）；瀏覽器實測五線譜反覆記號／tr／雙行歌詞渲染正確；後續再支援**獨立延音線** `5 - - 6`（單獨 `-` 為前音延長 1 拍，可連寫 `--` 或分開，與黏著式 `5--` 等價；小節開頭或倚音後接 `-` 會給中文錯誤；測試增至 9 組）
+- [x] App 支援 index.json 的 seed／OMR MusicXML 狀態（✅ 已實作 2026/8/15）：新增 `musicXmlSource(songId)`（已上傳優先，其次 idx 的 `library/musicxml/` 內建）；列表徽章顯示「🎵 可播放（內建）」＋tooltip、勾選框與播放清單皆認 seed、參數頁顯示「內建 MusicXML…上傳可覆蓋」且播放鈕啟用、播放頁從 seed 實際載入播放、主頁統計改為「可播放 MusicXML：N 首（內建 M）」（含自訂曲目上傳、內建 0 不顯示括號）；以暫移奇異恩典上傳檔實測 seed 模式（徽章／參數／播放 28 音符零錯誤）與還原後 upload 優先，全部通過
+
+## 五、🔍 專案審查建議（2026/8/15）
+
+完整審查 serve.py / js/app.js（1403 行）/ index.html / styles.css / tools/ 六支腳本 / 資料結構後，整理如下（依優先度排序）：
+
+### 🔴 高優先（建議盡快處理）
+
+- [x] **serve.py Content-Length 解析無防護**（✅ 已修復 2026/8/15）：新增 `_content_length()` 安全解析，非數字 header 回 -1，兩端點回 400 JSON 不再崩潰；原始 socket 送 `Content-Length: abc` 實測兩端點皆正常回應
+- [x] **renderSongs 每次重算全部曲目 SHA-1**（✅ 已修復 2026/8/15）：loadData 時以 index.json 建立 `state.pdfToId`（pdf url → id，519 筆），renderSongs 直接取用，僅缺漏時才後備計算；抽驗 id 與 SHA-1 一致
+- [x] **上傳內容無格式驗證**（✅ 已修復 2026/8/15）：/api/upload 上傳前檢查 PDF 魔數 `%PDF` 與 MusicXML `<` 開頭，不符回 400；文字冒充 PDF/MusicXML 實測都被拒絕，正常檔案照常通過
+- [x] **原生 confirm 在 WebView 卡死**（✅ 已修復 2026/8/15）：新增自製確認對話框 `#confirm-overlay`（#index.html + CSS），取代刪除曲目的 `confirm()`；支援 確定／取消／Esc／點背景關閉；瀏覽器實測刪除→取消→刪除→確定→還原全流程正常，不再阻塞主執行緒
+
+### 🟡 中優先（體驗／穩定性）
+
+- [x] **GET /uploads 整檔讀入記憶體**（✅ 已修復 2026/8/15）：改用 `shutil.copyfileobj` 串流回應（先送 Content-Length 再串流），大 PDF 不再整檔讀入記憶體；curl 實測 PDF 正常回傳
+- [x] **serve.py 每次請求重載 data/library.json**（✅ 已修復 2026/8/15）：新增 `_load_library()` module 級快取（以 mtime 偵測檔案變動），official-pdf 端點不再每次 json.load 25,931 行
+- [x] **曲名品質**（✅ 已修復 2026/8/15）：查明官網殘缺標題僅 8 首唯一曲目（連結文字只有頁碼/編號，真正曲名在連結前文字）；`parse_library.py` 新增弱標題恢復邏輯（WEAK_TITLE_RE＋recover_title，供未來重爬）；`convert_to_musicxml.py` 新增 `TITLE_OVERRIDES`（8 首人工核對曲名，如 每逢試探時／上主發了誓言／仁慈的聖父／主，禰是天主／喜悅之糧／人啊！你的生命有如小草）重建 index.json；app 的 `songDisplayName` 優先顯示 index 策展標題（改名＞index＞原始爬取）；瀏覽器實測列表顯示正確
+- [x] **alphaTab 載入錯誤未接**（✅ 已修復 2026/8/15）：監聽 `api.error` 事件＋包住 `api.load` 的同步例外，失敗時 `showPlayError` 顯示「⚠ MusicXML 載入失敗：…」並隱藏面板、停用播放鈕；以無效 XML 實測錯誤訊息正常出現，正常播放不受影響
+- [x] **repo 缺 README.md 與 .gitignore**（✅ 已修復 2026/8/15）：新增 `README.md`（簡介、快速開始、功能表、API、工具管線、簡譜格式、目錄、常見任務）與 `.gitignore`（uploads／pdfs 快取／data/raw／__pycache__ 等）
+
+### 🟢 低優先（維護／長期）
+
+- [x] **tools/daemonize.py 硬編碼**（✅ 已修復 2026/8/15）：參數化 `python3 tools/daemonize.py [port] [logfile]`（預設 8123／/tmp/serve.log），父行程 polling 改為對應 port；實測自訂 8124 啟動→200→乾淨關閉
+- [x] **tools/render_pdf.py 已無用**（✅ 已修復 2026/8/15）：docstring 標註「已棄用（DEPRECATED）」，執行時印出警告；保留供未來簡譜 OCR 參考
+- [x] **下載邏輯重複**（✅ 已修復 2026/8/15）：新增 `tools/pdf_utils.py`（`fetch_pdf(url, dest)`，含 %PDF 魔數驗證），serve.py 與 download_pdfs.py 皆改用，移除 serve.py 內重複的 `_fetch_pdf`
+- [x] **簡譜顯示對升降音不精確**（✅ 已修復 2026/8/15）：`degreeOf` 重寫為三層判定——①調內音精確命中（轉位音階，無升降）→ ②MusicXML 拼法（alphaTab `n.accidentalMode`：3=♯ 4=𝄪 5=♭ 6=𝄫）→ ③最近音級平手依調號傾向（fifths<0 偏♭）；簡譜面板渲染 ♯/♭/𝄪/𝄫（`.jp-acc` 上標縮小）；順手修正既有 `octaveCls` 負八度邊界不對稱 bug（rel=-12 原本誤顯示雙點）；實測 F#→4♯、B♭→7♭ 正確
+- [x] **localStorage 無清理機制**（✅ 已修復 2026/8/15）：主頁新增「🧹 清除所有本機資料」按鈕（自製確認框），清除全部 `massmusic.*` keys（改名／刪除／自訂／參數／轉譜暫存／面板位置）並重繪；實測清除後 localStorage 為空
+- [x] **前端無自動測試**（✅ 已修復 2026/8/15）：抽出純函式至 `js/utils.js`（UMD：瀏覽器 `window.MusicUtils`／Node `module.exports`），app.js 改用；新增 `tests/logic.test.js`（`node tests/logic.test.js`，零依賴），涵蓋 esc／fifthsToPc／degreeOf 升降記號、八度、各調案例（C/D/F 大調＋MusicXML 拼法）
+
+## 六、重要路徑速查
+
+```
+serve.py                  # 啟動伺服器（唯一入口）
+index.html                # 單頁 HTML（六畫面 + 浮動面板）
+js/app.js (約 1050 行)     # 全部前端邏輯
+css/styles.css (約 380 行)
+tools/jianpu_to_musicxml.py  # 簡譜轉 MusicXML 引擎（CLI + 函式）
+tools/convert_to_musicxml.py # 索引建立（seed / OMR 匯入）
+data/library.json          # 選曲資料庫（25,931 行）
+library/index.json         # 曲目索引（519 首）
+library/pdfs/              # 下載的原始 PDF（518 份）
+library/musicxml/          # seed MusicXML（奇異恩典）
+library/uploads/<id>/      # 使用者上傳檔案 + meta.json
+data/samples/jianpu_sample.txt  # 簡譜記譜示範
+vendor/                    # alphaTab + sonivox.sf2 + Bravura 字型
+.freebuff/run.md           # 執行說明
+```
+
+想法：
+
+2026/8/14 18:16
+- 把選曲參考曲目裡由卡片式改為條列式，每條前面有選框，可勾選其中數條曲目做成播放清單，選框後面為曲名，接著為狀態：'不可預覽' 或 '可預覽' 以及 '不可播放' 或 '可播放'，接著是'pdf上傳'按鈕、'xml上傳'按鈕、'參數設置'按鈕、'修改曲名'按鈕、'刪除曲目'按鈕
+  - ✅ 已實作（2026/8/14）：條列式 + 勾選播放清單 + 五按鈕；另加播放清單頁與依序自動播放；改名/刪除以 localStorage 持久化並可還原
+
+2026/8/14 20:15
+- 由於'pdf上傳'按鈕、'xml上傳'按鈕，已經實作在參數設置裡面，所以取消該兩個按鈕，改成'預覽'按鈕，該按鈕在有上傳過pdf檔才啟用，主要用來預覽pdf內容是否是所要的曲目，避免同名不同調
+- 每條曲目前面的選框必須在'可預覽' 或是 '可播放' 有其中之一情況下才啟用，如果是'可播放'則正常播放曲目，如果只有'可預覽'則在播放清單的播放流程裡，改成打開pdf曲目，讓使用者在無播放音樂情況下可以自行看pdf曲譜演唱
+  - ✅ 已實作（2026/8/14）：列表改為「👁 預覽／🎚 參數／✏ 改名／🗑 刪除」四按鈕；預覽以全螢幕遮罩內嵌 PDF 檢視器；勾選框依狀態啟用；播放清單依序播放遇到僅可預覽曲目時於播放頁開 PDF（「⏭ 下一首」接續）；播放清單頁按鈕依狀態顯示「▶ 播放」或「📄 看譜」；另修正 serve.py DELETE 未清除 meta 項目的 bug
+
+2026/8/14 21:05
+- 進入預覽畫面後，沒有辦法回到原畫面，只能按下瀏覽器的'重新載入'按鈕回首頁，請修正並考慮在播放清單中進入預覽畫面後，是否正常可進入下一首曲目播放
+- 選曲參考曲目畫面，只有刪除曲目，那該如何添加曲目？在刪除按鈕後面，加上一個'添加'按鈕，在該曲目下方添加一新的空白曲目
+- 在參數畫面裡添加'下載官方pdf'按鈕與功能
+  - ✅ 已實作（2026/8/14）：
+    - 預覽返回：播放頁 PDF 模式、遮罩 ✕ 關閉、播放清單依序接續、返回導覽（play→播放清單→選曲列表）皆正常；WebView 對未快取 PDF 初次渲染卡住為測試環境限制，一般瀏覽器（Chrome/Edge/Safari）無此問題
+    - 添加曲目：每列「🗑 刪除」後新增「➕ 添加」，在該曲目下方插入空白自訂曲目（localStorage 持久化、以「✏ 改名」命名、可上傳檔案、可刪除/還原、可加入播放清單）
+    - 下載官方 PDF：參數頁新增「⬇ 下載官方 PDF」，伺服器端點 POST /api/official-pdf 以本機快取 library/pdfs/<id>.pdf（缺檔時從官方網站下載）設為此曲 preview.pdf，立即變「可預覽」；自訂曲目自動停用；已下載過顯示「🔄 重新下載官方 PDF」

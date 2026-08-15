@@ -1,0 +1,27 @@
+# Python
+__pycache__/
+*.pyc
+
+# macOS
+.DS_Store
+
+# 使用者上傳的曲目檔案（會隨使用而變動，不進版控）
+library/uploads/
+
+# 可重新下載的官方 PDF 快取
+library/pdfs/
+
+# seed／外部 OMR 匯入的 MusicXML（版權考量，不進公開 repo）
+library/musicxml/
+
+# 爬取過程的暫存 HTML（data/library.json 才是成品）
+data/raw/
+
+# 使用者留言（執行期資料，不進版控）
+data/messages.json
+
+# Freebuff 桌面端內部檔案（資料庫、執行日誌、開發說明）
+.freebuff/
+
+# 開發暫存
+.scratch/

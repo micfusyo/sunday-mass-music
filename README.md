@@ -1,0 +1,131 @@
+# 主日彌撒歌曲播放程式
+
+天主教會堂區使用的「主日彌撒歌曲播放程式」：依甲／乙／丙年瀏覽主日選曲，
+為每首曲目上傳 PDF 樂譜與 MusicXML，以五線譜＋簡譜＋歌詞三面板同步播放。
+
+- **零依賴**：純靜態前端 + Python 標準庫伺服器，無需安裝任何套件、無建置步驟
+- 曲目資料來源：台灣主教團禮儀及聖樂委員會聖樂組 主日彌撒選曲參考曲目
+  （甲 65 主日／乙 65／丙 68，去重後 **519 首**唯一曲目）
+
+## 快速開始
+
+```bash
+python3 serve.py 8000
+```
+
+然後用 Chrome／Edge／Safari 開啟 http://127.0.0.1:8000/ 即可。
+（建議用一般瀏覽器；內嵌 WebView 對未快取的大型 PDF 初次渲染可能較慢。）
+
+## 主要功能
+
+| 畫面 | 功能 |
+| --- | --- |
+| 主頁 | 甲／乙／丙年＋全部曲目四大入口，音樂庫統計、版權／免責聲明、留言板（🛠 操作問題／💡 功能建議／⚖ 侵權處理） |
+| 主日／節日選卡 | 搜尋主日名稱，進入選曲 |
+| 選曲參考曲目（條列式） | 勾選框＋曲名＋狀態徽章＋👁 預覽／🎚 參數／✏ 改名／🗑 刪除／➕ 添加 |
+| 播放清單 | 跨主日勾選曲目，依序自動播放；僅可預覽的曲目自動切換為「看譜演唱」模式 |
+| 參數設置 | 上傳／刪除 PDF 與 MusicXML、下載官方 PDF、樂器音色、音量、KEY、速度、重複、顯示面板 |
+| 轉譜工具 | 簡譜文字 → MusicXML（即時預覽＋儲存）；或五線譜 OMR 外部匯入流程 |
+| 播放頁 | alphaTab 播放＋五線譜／簡譜／歌詞三面板、播放高亮、自動捲動、浮動控制面板 |
+
+- 曲名修改、刪除／還原曲目、自訂空白曲目以 `localStorage` 按主日持久化
+- 播放清單、每曲參數也各自持久化（重新整理不遺失）
+
+## 上傳 API（serve.py）
+
+```
+GET    /api/uploads?songId=<id>&kind=pdf|musicxml   （列表狀態）
+POST   /api/upload?songId=<id>&kind=pdf|musicxml&name=<原檔名>  （body=檔案，上限 50MB）
+DELETE /api/upload?songId=<id>&kind=pdf|musicxml    （刪除檔案）
+POST   /api/official-pdf?songId=<id>                （官方 PDF 設為此曲樂譜）
+POST   /api/jianpu-convert                          （簡譜文字 → MusicXML，body={"text": ...}）
+POST   /api/ocr-prefill?songId=<id>                 （macOS：樂譜 PDF 第一頁 Vision OCR → tokens）
+GET    /api/messages                                （留言列表，新的在前）
+POST   /api/messages                                （新增留言，body={"category":...,"name":...,"content":...}）
+DELETE /api/messages?id=<id>                        （刪除留言）
+GET    /uploads/<id>/preview.pdf | play.musicxml    （讀取檔案）
+```
+
+上傳有格式驗證（PDF 需以 `%PDF` 開頭、MusicXML 需以 `<` 開頭）。
+檔案存放於 `library/uploads/<songId>/`（`preview.pdf`、`play.musicxml`、`meta.json`）。
+留言存於 `data/messages.json`（類別：操作問題／功能建議／侵權處理，內容上限 2000 字）。
+
+## 工具管線（tools/）
+
+| 工具 | 用途 |
+| --- | --- |
+| `parse_library.py` | 爬取官網三年度選曲表格 → `data/library.json`（連結文字過弱時自動取連結前文字為曲名） |
+| `download_pdfs.py` | 下載全部曲目 PDF 到 `library/pdfs/<id>.pdf` 快取 |
+| `convert_to_musicxml.py` | 重建 `library/index.json`（曲名覆寫表 `TITLE_OVERRIDES`＋MusicXML 連結） |
+| `jianpu_to_musicxml.py` | **簡譜文字 → MusicXML** 轉檔引擎（CLI 或 Web 介面皆可用） |
+| `render_pdf.py` | macOS 限定的 PDF→PNG 渲染（供 `/api/ocr-prefill` 把樂譜第一頁轉圖） |
+| `ocr.swift` | macOS Vision OCR（轉譜工具「📷 OCR 預填簡譜」的辨識引擎） |
+| `pdf_utils.py` | PDF 下載共用函式（serve.py 與 download_pdfs.py 共用，含 %PDF 驗證） |
+| `daemonize.py` | 開發用：double-fork 脫離行程群組啟動伺服器（`[port] [logfile]` 可傳參，預設 8123） |
+
+### 簡譜記譜格式（轉譜工具）
+
+```
+# 曲名
+K:C         調號（C G D A E B F# F Bb Eb Ab Db Gb，預設 C）
+M:4/4       拍號（預設 4/4）
+T:84        速度 BPM（預設 90）
+| 5 6 7 1' | 2' - 0 |     小節以 | 分隔
+```
+
+- 時值：`5`(1拍) `5-`(2拍) `5--`(3拍) `5---`(4拍) `5.`(附點) `5_`(八分) `5__`(十六分)；
+  獨立延音線 `5 - - 6`（單獨 `-` 為前音延長 1 拍，與 `5--` 等價，台灣教會簡譜常見寫法）
+- 八度：`1'`(高) `6,`(低，可疊加)；休止符 `0`；連音 `5~`；歌詞 `5{詞}`；多段歌詞 `5{詞1/詞2}`
+- 裝飾音：`^5`(倚音，不佔拍) `5t`(顫音) `5>`(重音)
+- 反覆：小節開頭 `|:`／`||:`（反覆起點）、結尾 `:|`／`:||`（反覆終點）
+
+## 目錄結構
+
+```
+serve.py                 # 靜態伺服器＋API（唯一入口）
+index.html               # 六個畫面＋遮罩＋浮動控制面板
+js/app.js                # 全部前端邏輯（狀態、導覽、播放、轉譜 UI）
+js/utils.js              # 純函式（esc／fifthsToPc／degreeOf／OCR 預填分組，瀏覽器＋測試共用）
+tests/logic.test.js      # 前端純函式單元測試（node tests/logic.test.js）
+css/styles.css
+data/library.json        # 爬取的主日／曲目資料（來源資料，勿手動改）
+library/index.json       # 曲目索引（convert_to_musicxml.py 重建，含曲名覆寫）
+library/pdfs/            # 官方 PDF 快取（可重新下載）
+library/uploads/         # 使用者上傳（preview.pdf / play.musicxml / meta.json）
+library/musicxml/        # seed／外部 OMR 匯入的 MusicXML（僅本機，不進版控）
+vendor/alphaTab.min.js   # alphaTab 播放引擎（v1.8.4）
+vendor/sonivox.sf2       # 播放音源
+```
+
+## 常見任務
+
+- **某首曲要能播放**：到該曲「🎚 參數」上傳 MusicXML，或用「🎼 轉譜工具」
+  輸入簡譜即時轉換並儲存。
+- **曲目沒有 PDF 想先看譜**：「🎚 參數」→「⬇ 下載官方 PDF」（自訂曲目無此選項）。
+- **修正顯示的曲名**：列表「✏ 改名」；若原始資料殘缺（如僅頁碼），可在
+  `convert_to_musicxml.py` 的 `TITLE_OVERRIDES` 加入修正後重建索引。
+- **播放清單遇到沒 MusicXML 的曲目**：會自動改為開啟樂譜 PDF 看譜演唱，
+  看完按「⏭ 下一首」接續。
+- **想快速轉譜**：轉譜工具「📷 OCR 預填簡譜」（macOS）會辨識樂譜 PDF 第一頁，
+  依輸入框的 `M:` 拍號自動把數字分好小節（`| 5 6 7 1 | …`，並偵測第一小節弱起），
+  你只需修正時值與高低音點。
+
+## 測試
+
+前端純函式（HTML 跳脫、調號→主音、簡譜音級與升降記號）零依賴單元測試：
+
+```bash
+node tests/logic.test.js
+```
+
+（`js/utils.js` 以 UMD 同時供瀏覽器 `window.MusicUtils` 與 Node 測試使用。）
+
+簡譜轉檔引擎的格式擴充（反覆記號／倚音／顫音／重音／多段歌詞）測試：
+
+```bash
+python3 tests/test_jianpu.py
+```
+
+## 授權
+
+alphaTab（MPL 2.0）與 sonivox.sf2 音源屬各自作者；本專案其餘部分可自由使用。
