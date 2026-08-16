@@ -43,6 +43,7 @@ const state = {
   playMetaYear: null,
   stack: [],       // navigation stack of view names
   messages: [],    // 留言板
+  themePref: 'auto', // 主題偏好：'auto' 或 '甲年'/'乙年'/'丙年'
 };
 
 /* ---------- 工具 ---------- */
@@ -135,6 +136,38 @@ function goBack() {
 $('btn-back').addEventListener('click', goBack);
 
 /* =====================================================================
+ * 主題偏好（全站禮儀年配色：root data-cycle 驅動）
+ * ===================================================================== */
+const APP_VERSION = 'v1.0.0';
+const THEME_KEY = 'massmusic.theme';
+function loadThemePref() {
+  const v = localStorage.getItem(THEME_KEY);
+  return (v === '甲年' || v === '乙年' || v === '丙年') ? v : 'auto';
+}
+// 依偏好算出有效禮儀年並掛到 <body>（全站同步換色）：
+// 固定某一年 → 該年；自動 → 今天的禮儀年。
+function applySiteTheme() {
+  let cycle = '';
+  if (state.themePref && state.themePref !== 'auto') {
+    cycle = state.themePref;
+  } else {
+    try {
+      const t = MusicUtils.todaySundayInfo(new Date(), state.lib);
+      if (t && t.cycle) cycle = t.cycle;
+    } catch (e) { /* 資料未載入時保持無主題 */ }
+  }
+  if (cycle) document.body.dataset.cycle = cycle;
+  else delete document.body.dataset.cycle;
+}
+function saveThemePref(pref) {
+  state.themePref = pref === 'auto' ? 'auto' : pref;
+  localStorage.setItem(THEME_KEY, state.themePref);
+  applySiteTheme();
+  toast(state.themePref === 'auto' ? '主題：自動跟隨禮儀年 🎯' : `主題：固定 ${state.themePref} 配色 🎨`);
+  renderHome();
+}
+
+/* =====================================================================
  * 主頁
  * ===================================================================== */
 function renderHome() {
@@ -144,14 +177,43 @@ function renderHome() {
     { key: '丙年', title: '丙年主日彌撒曲目', sub: () => yearStats('丙年') },
     { key: '所有主日彌撒曲目', title: '所有主日彌撒曲目', sub: () => `全部 ${Object.keys(state.idx).length} 首曲目` },
   ];
-  $('home-cards').innerHTML = cards.map((c) => `
-    <button class="card main-card" data-key="${esc(c.key)}">
+  // 今天的主日/節日推薦（置於年度卡片之前）
+  let todayCard = '';
+  const today = new Date();
+  const tInfo = MusicUtils.todaySundayInfo(today, state.lib);
+  if (tInfo && tInfo.main) {
+    const wd = ['日', '一', '二', '三', '四', '五', '六'][today.getDay()];
+    todayCard = `
+    <button class="card main-card today-card" id="card-today">
+      <span class="card-title">📅 今天的主日/節日推薦</span>
+      <span class="card-sub">${esc(MusicUtils.fmtDateCn(today))}（星期${wd}）・${esc(tInfo.cycle)}</span>
+      <span class="today-name">${esc(tInfo.main)}</span>
+      ${tInfo.note ? `<span class="today-note">${esc(tInfo.note)}</span>` : ''}
+    </button>`;
+  }
+  $('home-cards').innerHTML = todayCard + cards.map((c) => `
+    <button class="card main-card" data-key="${esc(c.key)}"${['甲年', '乙年', '丙年'].includes(c.key) ? ` data-cycle="${esc(c.key)}"` : ''}>
       <span class="card-title">${esc(c.title)}</span>
       <span class="card-sub">${esc(c.sub())}</span>
     </button>`).join('');
   $('home-cards').querySelectorAll('.card').forEach((el) => {
+    if (el.id === 'card-today') return;
     el.addEventListener('click', () => openYear(el.dataset.key));
   });
+  if (todayCard) {
+    $('card-today').addEventListener('click', () => {
+      if (tInfo.entry) {
+        // 直接跳到該主日/節日的選曲參考曲目
+        state.year = tInfo.cycle;
+        state.sunday = tInfo.entry;
+        state.stack = ['home'];
+        pushView('songs');
+        renderSongs();
+      } else {
+        openYear(tInfo.cycle);
+      }
+    });
+  }
   const up = state.uploads || {};
   const pdfCount = Object.values(up).filter((u) => u && u.pdf).length;
   let mxCount = 0, mxSeed = 0;
@@ -165,6 +227,18 @@ function renderHome() {
   $('home-stats').textContent =
     `音樂庫：${Object.keys(state.idx).length} 首曲目｜可播放 MusicXML：${mxCount} 首${seedPart}｜已上傳樂譜 PDF：${pdfCount} 張｜` +
     '（來源：台灣主教團禮儀及聖樂委員會聖樂組 主日彌撒選曲參考曲目）';
+  // 主題偏好：自動跟隨禮儀年或固定某一年（root data-cycle 全站同步）
+  const themeOpts = [
+    { key: 'auto', label: '🎯 自動跟隨今天' },
+    { key: '甲年', label: '甲年' },
+    { key: '乙年', label: '乙年' },
+    { key: '丙年', label: '丙年' },
+  ];
+  $('home-theme').innerHTML = '<span class="theme-label">🎨 主題配色：</span>' +
+    themeOpts.map((o) => `<button class="theme-btn${state.themePref === o.key ? ' active' : ''}" data-theme="${o.key}">${o.label}</button>`).join('');
+  $('home-theme').querySelectorAll('[data-theme]').forEach((b) => {
+    b.addEventListener('click', () => saveThemePref(b.dataset.theme));
+  });
   // 清除所有本機資料（改名／刪除／自訂曲目／每曲參數／轉譜暫存／面板位置）
   $('home-clean').innerHTML = '<button id="btn-clean-local" class="btn mini">🧹 清除所有本機資料</button>';
   $('btn-clean-local').addEventListener('click', () => {
@@ -1602,6 +1676,9 @@ dragPopup();
     console.error(e);
     return;
   }
+  $('topbar-ver').textContent = APP_VERSION;
+  state.themePref = loadThemePref();
+  applySiteTheme();
   renderHome();
   showView('home', { title: '主日彌撒歌曲播放程式' });
   $('board-submit').addEventListener('click', submitMessage);

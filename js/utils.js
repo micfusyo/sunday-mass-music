@@ -154,5 +154,228 @@
     return { num: best + 1, cls: octaveCls(pitch, midiTonic), acc };
   }
 
-  return { esc, fifthsToPc, degreeOf, assembleJianpuDigits, groupMeasures, ocrTokensToJianpu };
+  /* =====================================================================
+   * 禮儀曆（天主教通用曆；主顯節依台灣慣例移至 1/2-1/8 間的主日）
+   * ===================================================================== */
+
+  // 復活節（格里曆 computus，Meeus 算法）
+  function easterSunday(year) {
+    const a = year % 19, b = Math.floor(year / 100), c = year % 100;
+    const d = Math.floor(b / 4), e = b % 4;
+    const f = Math.floor((b + 8) / 25), g = Math.floor((b - f + 1) / 3);
+    const h = (19 * a + b - d - g + 15) % 30;
+    const i = Math.floor(c / 4), k = c % 4;
+    const l = (32 + 2 * e + 2 * i - h - k) % 7;
+    const m = Math.floor((a + 11 * h + 22 * l) / 451);
+    const month = Math.floor((h + l - 7 * m + 114) / 31);
+    const day = ((h + l - 7 * m + 114) % 31) + 1;
+    return new Date(year, month - 1, day);
+  }
+
+  function addDays(date, n) {
+    const r = new Date(date);
+    r.setDate(r.getDate() + n);
+    return r;
+  }
+
+  // 將臨期第一主日（11/27 起第一個主日）
+  function adventSunday(year) {
+    const d = new Date(year, 10, 27);
+    return addDays(d, (7 - d.getDay()) % 7);
+  }
+
+  function sundayOnOrAfter(date) {
+    return addDays(date, (7 - date.getDay()) % 7);
+  }
+
+  const DAY_MS = 86400000;
+
+  // 某日期對應的主日/節日。回傳 { cycle, name, isSunday, isFeast }；
+  // cycle = 甲年/乙年/丙年；name 為不帶年級前綴的標準名稱（如「常年期第18主日」）。
+  // 平日（非主日且非節日）回 null。
+  function liturgicalDay(date) {
+    const d = new Date(date.getFullYear(), date.getMonth(), date.getDate());
+    const Y = d.getFullYear();
+    const advent = adventSunday(Y);
+    const cycYear = d >= advent ? Y + 1 : Y;   // 將臨期起算下一個禮儀年
+    const cycle = ['丙年', '甲年', '乙年'][cycYear % 3];
+    const E = easterSunday(cycYear);
+    const A = adventSunday(cycYear - 1);   // 本禮儀年的將臨期季節（始於上一個西曆年的 11 月底）
+    const christKing = addDays(adventSunday(cycYear), -7);
+    const ashWed = addDays(E, -46);
+    const pentecost = addDays(E, 49);
+    const trinity = addDays(E, 56);
+    const corpus = addDays(E, 63);
+    const epiphanySun = sundayOnOrAfter(new Date(cycYear, 0, 2)); // 主顯節移至 1/2-1/8 間的主日
+    const baptism = addDays(epiphanySun, 7);                      // 主顯節後的主日
+    const lent1 = addDays(ashWed, (7 - ashWed.getDay()) % 7);
+    // 聖家節：聖誕後的主日（12/25 是主日時提前到 12/30 週五）
+    const C = cycYear - 1;
+    const christmas = new Date(C, 11, 25);
+    const holyFamily = christmas.getDay() === 0
+      ? new Date(C, 11, 30)
+      : sundayOnOrAfter(new Date(C, 11, 26));
+    const isSunday = d.getDay() === 0;
+    const same = (x) => x.getTime() === d.getTime();
+
+    // 固定日期節日（含落在主日的情況，優先於一般主日）
+    const fixed = {
+      '1-1': '天主之母節', '6-29': '聖伯鐸及聖保祿宗徒節',
+      '7-9': '中華主保-聖趙榮及中華殉道諸聖節', '8-6': '耶穌顯聖容',
+      '8-15': '聖母蒙召升天節', '11-1': '諸聖節', '11-2': '追思已亡',
+      '12-24': '耶穌聖誕前夕彌撒', '12-25': '耶穌聖誕天明彌撒',
+    };
+    const fk = `${d.getMonth() + 1}-${d.getDate()}`;
+    if (fixed[fk]) return { cycle, name: fixed[fk], isSunday, isFeast: true };
+    if (same(epiphanySun)) return { cycle, name: '主顯節', isSunday: true, isFeast: true };
+    if (same(holyFamily)) return { cycle, name: '聖家節彌撒', isSunday, isFeast: true };
+
+    if (!isSunday) {
+      if (same(ashWed)) return { cycle, name: '聖灰禮儀(週三)', isSunday: false, isFeast: true };
+      if (same(addDays(E, -3))) return { cycle, name: '聖週四：主的晚餐彌撒', isSunday: false, isFeast: true };
+      if (same(addDays(E, -2))) return { cycle, name: '聖週五：主受難日', isSunday: false, isFeast: true };
+      if (same(addDays(E, -1))) return { cycle, name: '聖週六：復活前夕守夜禮', isSunday: false, isFeast: true };
+      return null;
+    }
+
+    // ---- 主日 ----
+    if (d >= A && d <= addDays(A, 27)) {
+      return { cycle, name: `將臨期第${Math.floor((d - A) / DAY_MS / 7) + 1}主日`, isSunday: true, isFeast: false };
+    }
+    if (same(baptism)) return { cycle, name: '主受洗節', isSunday: true, isFeast: true };
+    if (d > baptism && d < ashWed) {
+      return { cycle, name: `常年期第${Math.floor((d - baptism) / DAY_MS / 7) + 1}主日`, isSunday: true, isFeast: false };
+    }
+    if (d >= lent1 && d < addDays(E, -7)) {
+      return { cycle, name: `四旬期第${Math.floor((d - lent1) / DAY_MS / 7) + 1}主日`, isSunday: true, isFeast: false };
+    }
+    if (same(addDays(E, -7))) return { cycle, name: '聖枝主日', isSunday: true, isFeast: true };
+    if (same(E)) return { cycle, name: '復活節主日', isSunday: true, isFeast: true };
+    if (same(addDays(E, 42))) return { cycle, name: '耶穌升天節', isSunday: true, isFeast: true };
+    if (d > E && d < pentecost) {
+      const n = Math.floor((d - E) / DAY_MS / 7) + 1;
+      if (n >= 2 && n <= 6) return { cycle, name: `復活期第${n}主日`, isSunday: true, isFeast: false };
+    }
+    if (same(pentecost)) return { cycle, name: '五旬節主日(聖神降臨節)', isSunday: true, isFeast: true };
+    if (same(trinity)) return { cycle, name: '天主聖三節', isSunday: true, isFeast: true };
+    if (same(corpus)) return { cycle, name: '基督聖體聖血節', isSunday: true, isFeast: true };
+
+    // 常年期（復活期後）→ 耶穌基督普世君王節
+    if (d > corpus && d <= christKing) {
+      if (same(christKing)) return { cycle, name: '耶穌基督普世君王節', isSunday: true, isFeast: true };
+      // 傳教節：10 月倒數第二個主日
+      const lastOctSun = sundayOnOrAfter(new Date(cycYear, 9, 25));
+      if (same(addDays(lastOctSun, -7))) return { cycle, name: '傳教節', isSunday: true, isFeast: true };
+      const preLentCount = Math.ceil((ashWed - baptism) / DAY_MS / 7);
+      const n = preLentCount + Math.floor((d - trinity) / DAY_MS / 7) + 1;
+      return { cycle, name: `常年期第${n}主日`, isSunday: true, isFeast: false };
+    }
+    return null;
+  }
+
+  // 名稱正規化：去年級前綴、全形/中文數字、異名統一 → 便於與爬取的資料比對
+  const CN_NUM = { 一: 1, 二: 2, 三: 3, 四: 4, 五: 5, 六: 6, 七: 7, 八: 8, 九: 9 };
+  function cnToNum(s) {
+    if (/^十[一二三四五六七八九]$/.test(s)) return 10 + CN_NUM[s[1]];
+    if (s === '十') return 10;
+    if (CN_NUM[s]) return CN_NUM[s];
+    return NaN;
+  }
+  function normalizeSundayName(name) {
+    let n = String(name);
+    n = n.replace(/[（(][^）)]*[)）]/g, '');           // 去括號：(週三)、(聖神降臨節)、(10月倒數第二主日)
+    n = n.replace(/[０-９]/g, (c) => String.fromCharCode(c.charCodeAt(0) - 0xfee0));
+    n = n.replace(/第([一二三四五六七八九十]+)(主日)/g, (m, num, suf) => {
+      const v = cnToNum(num);
+      return v ? '第' + v + suf : m;
+    });
+    n = n.replace(/^(?:甲|乙|丙)年/, '');               // 甲年耶穌基督普世君王節 → 耶穌基督普世君王節
+    n = n.replace(/(?:甲|乙|丙)(?=常年期|四旬期|將臨期|聖週選曲)/g, ''); // 甲常年期第24主日 → 常年期第24主日（含名稱中間）
+    n = n.replace(/^聖週選曲\s*/, '');
+    const aliases = [
+      ['主受洗日', '主受洗節'],
+      ['復活主日', '復活節主日'],
+      ['聖神降臨節主日', '五旬節主日'],
+      ['天主聖三節主日', '天主聖三節'],
+      ['基督聖體聖血節主日', '基督聖體聖血節'],
+      ['耶穌升天節主日', '耶穌升天節'],
+      ['聖母升天節', '聖母蒙召升天節'],
+      ['聖伯鐸聖保祿宗徒慶日', '聖伯鐸及聖保祿宗徒節'],
+      ['中華殉道聖人節', '中華主保-聖趙榮及中華殉道諸聖節'],
+      ['農曆新年春節彌撒', '春節彌撒'],
+      ['聖誕前夕', '耶穌聖誕前夕彌撒'],
+    ];
+    for (const [a, b] of aliases) n = n.replace(a, b);
+    n = n.replace(/^黎明彌撒$/, '耶穌聖誕黎明彌撒');
+    n = n.replace(/^子夜彌撒$/, '耶穌聖誕子夜彌撒');
+    n = n.replace(/^聖家節$/, '聖家節彌撒');
+    n = n.replace(/^諸聖節$/, '諸聖節');
+    return n.trim();
+  }
+
+  // 在 sundays（[{name}]）中找與計算名稱匹配的項目。
+  // 優先：正規化後完全相等 → 常年期同序號 → 子字串包含（任一方向）。
+  function matchSundayName(sundays, computedName) {
+    const c = normalizeSundayName(computedName);
+    const cOrd = /^常年期第(\d+)主日$/.exec(c);
+    let best = null;
+    for (const s of sundays || []) {
+      const n = normalizeSundayName(s.name);
+      if (n === c) return s;
+      if (cOrd) {
+        const m = /^常年期第(\d+)主日$/.exec(n);
+        if (m && m[1] === cOrd[1]) return s;
+      }
+      if (n.includes(c) || c.includes(n)) best = s;
+    }
+    return best;
+  }
+
+  // 日期 → 「2026年8月16日」
+  function fmtDateCn(date) {
+    return `${date.getFullYear()}年${date.getMonth() + 1}月${date.getDate()}日`;
+  }
+
+  // 今天的主日/節日推薦：
+  // - 今天若是節日 → 直接推薦該節日（有資料才推薦）
+  // - 否則以今天（主日）或本週主日為目標；資料缺該主日時，向 ±4 週就近找最近有選曲的主日
+  // 回傳 { entry, cycle, main, note, targetDate }；entry 為配對到的資料項目（可能為 null）。
+  function todaySundayInfo(today, lib) {
+    const listFor = (d) => {
+      const info = liturgicalDay(d);
+      if (!info) return null;
+      const list = (lib[info.cycle] && lib[info.cycle].sundays) || [];
+      return { info, list };
+    };
+    const todayL = listFor(today);
+    if (todayL && todayL.info.isFeast) {
+      const hit = matchSundayName(todayL.list, todayL.info.name);
+      if (hit) return { entry: hit, cycle: todayL.info.cycle, main: todayL.info.name, note: '', targetDate: today };
+    }
+    const target = today.getDay() === 0 ? today : sundayOnOrAfter(today);
+    const tl = listFor(target);
+    const main = tl ? tl.info.name : '';
+    if (tl) {
+      const hit = matchSundayName(tl.list, main);
+      if (hit) return { entry: hit, cycle: tl.info.cycle, main, note: '', targetDate: target };
+      for (let w = 1; w <= 4; w++) {
+        for (const dir of [1, -1]) {
+          const d = addDays(target, dir * w * 7);
+          const l = listFor(d);
+          if (!l) continue;
+          const h = matchSundayName(l.list, l.info.name);
+          if (h) {
+            const note = `（${fmtDateCn(target)} ${main} 無選曲資料，顯示最近：${l.info.name} ${fmtDateCn(d)}）`;
+            return { entry: h, cycle: l.info.cycle, main, note, targetDate: d };
+          }
+        }
+      }
+    }
+    return { entry: null, cycle: tl ? tl.info.cycle : '', main, note: '（本主日無選曲資料）', targetDate: target };
+  }
+
+  return {
+    esc, fifthsToPc, degreeOf, assembleJianpuDigits, groupMeasures, ocrTokensToJianpu,
+    easterSunday, adventSunday, liturgicalDay, normalizeSundayName, matchSundayName, todaySundayInfo, fmtDateCn,
+  };
 });

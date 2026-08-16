@@ -6,7 +6,11 @@
  * 涵蓋音級換算、高低八度、升降記號（♯/♭/𝄪/𝄫）。
  */
 const assert = require('assert');
-const { esc, degreeOf, fifthsToPc, assembleJianpuDigits, groupMeasures, ocrTokensToJianpu } = require('../js/utils.js');
+const { esc, degreeOf, fifthsToPc, assembleJianpuDigits, groupMeasures, ocrTokensToJianpu,
+  easterSunday, adventSunday, liturgicalDay, normalizeSundayName, matchSundayName, todaySundayInfo, fmtDateCn } = require('../js/utils.js');
+const D = (y, m, d) => new Date(y, m - 1, d); // 本地日期 helper
+const nameOf = (d) => { const l = liturgicalDay(d); return l ? l.name : null; };
+const cycleOf = (d) => { const l = liturgicalDay(d); return l ? l.cycle : null; };
 
 /* ---------- esc（HTML 跳脫） ---------- */
 assert.strictEqual(esc('<a href="x">&'), '&lt;a href=&quot;x&quot;&gt;&amp;');
@@ -132,4 +136,103 @@ assert.strictEqual(t1, '| 1 2 3 | 4 5 6 |');
 assert.strictEqual(ocrTokensToJianpu([], 4), '');
 assert.strictEqual(ocrTokensToJianpu(null, 4), '');
 
-console.log('✅ tests/logic.test.js 全部通過（esc / fifthsToPc / degreeOf / assembleJianpuDigits / groupMeasures / ocrTokensToJianpu）');
+/* ---------- 禮儀曆（復活節 / 將臨期） ---------- */
+assert.strictEqual(fmtDateCn(easterSunday(2026)), '2026年4月5日');
+assert.strictEqual(fmtDateCn(easterSunday(2025)), '2025年4月20日');
+assert.strictEqual(fmtDateCn(easterSunday(2024)), '2024年3月31日');
+assert.strictEqual(fmtDateCn(easterSunday(2027)), '2027年3月28日');
+assert.strictEqual(fmtDateCn(adventSunday(2026)), '2026年11月29日');
+assert.strictEqual(fmtDateCn(adventSunday(2025)), '2025年11月30日');
+assert.strictEqual(fmtDateCn(adventSunday(2024)), '2024年12月1日');
+
+/* ---------- liturgicalDay（2026 甲年整年抽樣） ---------- */
+assert.strictEqual(cycleOf(D(2026, 8, 16)), '甲年');
+assert.strictEqual(nameOf(D(2026, 1, 4)), '主顯節');      // 主顯節移至主日
+assert.strictEqual(nameOf(D(2026, 1, 11)), '主受洗節');
+assert.strictEqual(nameOf(D(2026, 1, 18)), '常年期第2主日');
+assert.strictEqual(nameOf(D(2026, 2, 18)), '聖灰禮儀(週三)');
+assert.strictEqual(nameOf(D(2026, 2, 22)), '四旬期第1主日');
+assert.strictEqual(nameOf(D(2026, 3, 29)), '聖枝主日');
+assert.strictEqual(nameOf(D(2026, 4, 2)), '聖週四：主的晚餐彌撒');
+assert.strictEqual(nameOf(D(2026, 4, 3)), '聖週五：主受難日');
+assert.strictEqual(nameOf(D(2026, 4, 4)), '聖週六：復活前夕守夜禮');
+assert.strictEqual(nameOf(D(2026, 4, 5)), '復活節主日');
+assert.strictEqual(nameOf(D(2026, 4, 12)), '復活期第2主日');
+assert.strictEqual(nameOf(D(2026, 5, 17)), '耶穌升天節');
+assert.strictEqual(nameOf(D(2026, 5, 24)), '五旬節主日(聖神降臨節)');
+assert.strictEqual(nameOf(D(2026, 5, 31)), '天主聖三節');
+assert.strictEqual(nameOf(D(2026, 6, 7)), '基督聖體聖血節');
+assert.strictEqual(nameOf(D(2026, 6, 29)), '聖伯鐸及聖保祿宗徒節');
+assert.strictEqual(nameOf(D(2026, 7, 9)), '中華主保-聖趙榮及中華殉道諸聖節');
+assert.strictEqual(nameOf(D(2026, 8, 6)), '耶穌顯聖容');
+assert.strictEqual(nameOf(D(2026, 8, 15)), '聖母蒙召升天節');
+assert.strictEqual(nameOf(D(2026, 8, 9)), '常年期第17主日');
+assert.strictEqual(nameOf(D(2026, 8, 16)), '常年期第18主日'); // 今天是主日
+assert.strictEqual(nameOf(D(2026, 10, 18)), '傳教節');
+assert.strictEqual(nameOf(D(2026, 11, 22)), '耶穌基督普世君王節');
+assert.strictEqual(nameOf(D(2026, 11, 29)), '將臨期第1主日');  // 將臨期起算下一個禮儀年
+assert.strictEqual(cycleOf(D(2026, 11, 29)), '乙年');
+assert.strictEqual(nameOf(D(2026, 12, 24)), '耶穌聖誕前夕彌撒');
+assert.strictEqual(nameOf(D(2026, 12, 25)), '耶穌聖誕天明彌撒');
+assert.strictEqual(nameOf(D(2026, 12, 27)), '聖家節彌撒');
+assert.strictEqual(nameOf(D(2026, 8, 19)), null);            // 平日無節日
+// 聖伯鐸與基督聖體聖血節撞期年份（2025 丙年 6/29 是主日）
+assert.strictEqual(nameOf(D(2025, 6, 29)), '聖伯鐸及聖保祿宗徒節');
+assert.strictEqual(cycleOf(D(2025, 6, 29)), '丙年');
+
+/* ---------- normalizeSundayName（與爬取資料比對用） ---------- */
+assert.strictEqual(normalizeSundayName('甲常年期第24主日'), '常年期第24主日');
+assert.strictEqual(normalizeSundayName('甲年耶穌基督普世君王節 /甲常年期第34主日'), '耶穌基督普世君王節 /常年期第34主日');
+assert.strictEqual(normalizeSundayName('丙四旬期第五主日'), '四旬期第5主日');
+assert.strictEqual(normalizeSundayName('復活主日'), '復活節主日');
+assert.strictEqual(normalizeSundayName('聖神降臨節主日'), '五旬節主日');
+assert.strictEqual(normalizeSundayName('五旬節主日(聖神降臨節)'), '五旬節主日');
+assert.strictEqual(normalizeSundayName('主受洗日/常年期第1主日'), '主受洗節/常年期第1主日');
+assert.strictEqual(normalizeSundayName('聖母升天節'), '聖母蒙召升天節');
+assert.strictEqual(normalizeSundayName('中華殉道聖人節主日'), '中華主保-聖趙榮及中華殉道諸聖節主日');
+assert.strictEqual(normalizeSundayName('丙常年期第６主日'), '常年期第6主日');
+
+/* ---------- matchSundayName（對實際 甲年 主日清單） ---------- */
+const jiaSundays = [
+  { name: '甲年耶穌基督普世君王節 /甲常年期第34主日', songs: [] },
+  { name: '甲常年期第33主日', songs: [] }, { name: '甲常年期第24主日', songs: [] },
+  { name: '甲常年期第17主日', songs: [] }, { name: '甲常年期第11主日', songs: [] },
+  { name: '基督聖體聖血節', songs: [] }, { name: '天主聖三節', songs: [] },
+  { name: '五旬節主日(聖神降臨節)', songs: [] }, { name: '耶穌升天節', songs: [] },
+  { name: '聖母蒙召升天節', songs: [] }, { name: '耶穌顯聖容', songs: [] },
+  { name: '中華主保-聖趙榮及中華殉道諸聖節', songs: [] }, { name: '聖伯鐸及聖保祿宗徒節', songs: [] },
+  { name: '甲常年期第7主日', songs: [] }, { name: '甲聖灰禮儀(週三)', songs: [] },
+  { name: '主受洗節', songs: [] }, { name: '主顯節', songs: [] }, { name: '天主之母節', songs: [] },
+  { name: '聖家節彌撒', songs: [] }, { name: '耶穌聖誕天明彌撒', songs: [] },
+  { name: '耶穌聖誕前夕彌撒', songs: [] }, { name: '甲將臨期第4主日', songs: [] },
+];
+assert.strictEqual(matchSundayName(jiaSundays, '常年期第24主日').name, '甲常年期第24主日');
+assert.strictEqual(matchSundayName(jiaSundays, '耶穌基督普世君王節').name, '甲年耶穌基督普世君王節 /甲常年期第34主日');
+assert.strictEqual(matchSundayName(jiaSundays, '基督聖體聖血節').name, '基督聖體聖血節');
+assert.strictEqual(matchSundayName(jiaSundays, '主受洗節').name, '主受洗節');
+assert.strictEqual(matchSundayName(jiaSundays, '常年期第18主日'), null); // 資料缺 18/19
+
+/* ---------- todaySundayInfo（今天 → 推薦 + 就近） ---------- */
+const lib = { 甲年: { sundays: jiaSundays }, 乙年: { sundays: [{ name: '乙常年期第24主日', songs: [] }] }, 丙年: { sundays: [] } };
+// 今天是主日（常年期第18主日）但資料缺 → 就近回 常年期第17主日
+const t1info = todaySundayInfo(D(2026, 8, 16), lib);
+assert.strictEqual(t1info.main, '常年期第18主日');
+assert.strictEqual(t1info.entry.name, '甲常年期第17主日');
+assert.strictEqual(t1info.cycle, '甲年');
+assert.ok(t1info.note.includes('顯示最近：常年期第17主日'));
+// 平日 → 目標為本週主日
+const t2info = todaySundayInfo(D(2026, 8, 19), lib);
+assert.strictEqual(t2info.main, '常年期第19主日');
+assert.strictEqual(t2info.entry.name, '甲常年期第17主日');
+// 今天剛好是節日（聖母蒙召升天節）→ 直接推薦
+const t3info = todaySundayInfo(D(2026, 8, 15), lib);
+assert.strictEqual(t3info.main, '聖母蒙召升天節');
+assert.strictEqual(t3info.entry.name, '聖母蒙召升天節');
+assert.strictEqual(t3info.note, '');
+// 完全沒有可配對資料 → entry null、main 保留
+const emptyLib = { 甲年: { sundays: [] }, 乙年: { sundays: [] }, 丙年: { sundays: [] } };
+const t4info = todaySundayInfo(D(2026, 8, 16), emptyLib);
+assert.strictEqual(t4info.main, '常年期第18主日');
+assert.strictEqual(t4info.entry, null);
+
+console.log('✅ tests/logic.test.js 全部通過（esc / fifthsToPc / degreeOf / assembleJianpuDigits / groupMeasures / ocrTokensToJianpu / 禮儀曆）');

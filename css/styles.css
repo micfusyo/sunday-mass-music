@@ -32,6 +32,14 @@ body {
   z-index: 10;
 }
 #topbar h1 { font-size: 20px; margin: 0; flex: 1; letter-spacing: 1px; }
+.ver-badge {
+  font-size: 11px; font-weight: 700;
+  background: rgba(255,255,255,.18);
+  color: #ffe9c9;
+  padding: 2px 8px; border-radius: 20px;
+  letter-spacing: .5px;
+  flex: none;
+}
 .icon-btn {
   background: rgba(255,255,255,.15); color: #fff; border: none;
   width: 34px; height: 34px; border-radius: 8px; font-size: 20px; cursor: pointer;
@@ -122,6 +130,111 @@ body {
   align-items: center; justify-content: center; text-align: center;
 }
 .card.song-card { min-height: 64px; padding: 12px 14px; }
+.card.today-card {
+  background: linear-gradient(150deg, #fdf6e7, #f7e3c8);
+  border-color: #d9a95f;
+  border-left: 5px solid #c9862a;
+  min-height: 128px;
+  justify-content: center;
+  grid-column: 1 / -1; /* 獨佔整頁寬度 */
+}
+.card.today-card .card-title { font-size: 15px; color: #8a5a12; }
+.card.today-card .today-name { font-size: 26px; font-weight: 800; color: var(--text); line-height: 1.25; }
+.card.today-card .today-note { font-size: 12px; color: #8a6a3a; line-height: 1.5; }
+.card.today-card .card-sub { color: #8a6a3a; }
+
+/* ===== 禮儀年佈景主題：甲年綠／乙年紅／丙年藍 ===== */
+/* 配色集中管理：主色在 :root（--cyc-a/b/c），各年完整色板（含深淺色）在下方 [data-cycle] 區塊，
+   調整色調只要改這裡；所有主題規則只引用通用角色變數（--cyc-main、--cyc-title…） */
+:root {
+  --cyc-a: #4e8a3f;  /* 甲年主色（綠） */
+  --cyc-b: #b04a41;  /* 乙年主色（紅） */
+  --cyc-c: #3f6da3;  /* 丙年主色（藍） */
+}
+[data-cycle="甲年"] {
+  --cyc-main: var(--cyc-a);
+  --cyc-title: #3f7a35;
+  --cyc-deep: #2f5c28;
+  --cyc-sub: #5f8f55;
+  --cyc-note: #4a7a40;
+  --cyc-grad1: #f2f9f0;
+  --cyc-grad2: #dcecd6;
+  --cyc-line: #9cc291;
+  --cyc-soft: #f8fbf6;
+  --cyc-softline: #c9dcc1;
+  --cyc-tint1: #f4faf2;
+  --cyc-tint2: #e6f0e1;
+  --cyc-tintline: #b9d4af;
+  --cyc-row: #6fae5f;
+  --cyc-iconbg: rgba(62, 122, 53, .12);
+}
+[data-cycle="乙年"] {
+  --cyc-main: var(--cyc-b);
+  --cyc-title: #a03f38;
+  --cyc-deep: #8f3028;
+  --cyc-sub: #a06a5f;
+  --cyc-note: #965a4e;
+  --cyc-grad1: #fbf1f0;
+  --cyc-grad2: #f0d6d2;
+  --cyc-line: #d3a09a;
+  --cyc-soft: #fdf8f7;
+  --cyc-softline: #e6c7c2;
+  --cyc-tint1: #fbf2f1;
+  --cyc-tint2: #f2dcd8;
+  --cyc-tintline: #dbb3ad;
+  --cyc-row: #c06a61;
+  --cyc-iconbg: rgba(160, 63, 56, .12);
+}
+[data-cycle="丙年"] {
+  --cyc-main: var(--cyc-c);
+  --cyc-title: #3a6396;
+  --cyc-deep: #2c5288;
+  --cyc-sub: #5f7fa3;
+  --cyc-note: #4a6f9c;
+  --cyc-grad1: #eff4fb;
+  --cyc-grad2: #d7e4f2;
+  --cyc-line: #9db8d8;
+  --cyc-soft: #f7fafd;
+  --cyc-softline: #c4d6ea;
+  --cyc-tint1: #f0f5fb;
+  --cyc-tint2: #dce8f4;
+  --cyc-tintline: #b3c8e0;
+  --cyc-row: #6f96c8;
+  --cyc-iconbg: rgba(58, 99, 150, .12);
+}
+/* 通用角色規則：由 <body data-cycle>（root 主題）驅動全站；主頁年度卡片例外（各年自己的顏色） */
+#home-cards .card[data-cycle] {
+  background: linear-gradient(150deg, var(--cyc-grad1), var(--cyc-grad2));
+  border-color: var(--cyc-line);
+  border-left: 5px solid var(--cyc-main);
+}
+#home-cards .card[data-cycle] .card-title { color: var(--cyc-title); }
+#home-cards .card[data-cycle] .card-sub { color: var(--cyc-sub); }
+/* 今天卡片：跟隨 root 主題 */
+body[data-cycle] .card.today-card {
+  background: linear-gradient(150deg, var(--cyc-grad1), var(--cyc-grad2));
+  border-color: var(--cyc-line);
+  border-left: 5px solid var(--cyc-main);
+}
+body[data-cycle] .card.today-card .card-title { color: var(--cyc-title); }
+body[data-cycle] .card.today-card .card-sub { color: var(--cyc-sub); }
+body[data-cycle] .card.today-card .today-name { color: var(--cyc-deep); }
+body[data-cycle] .card.today-card .today-note { color: var(--cyc-note); }
+/* 主日列表卡片：同調淺色 */
+body[data-cycle] #view-sundays .card { background: linear-gradient(150deg, var(--cyc-tint1), var(--cyc-tint2)); border-color: var(--cyc-tintline); }
+body[data-cycle] #view-sundays .view-title { color: var(--cyc-main); }
+/* 選曲列表：左側年份色條 */
+body[data-cycle] #view-songs .song-row { border-left: 4px solid var(--cyc-row); }
+/* 主題偏好選擇器（主頁） */
+#home-theme { display: flex; align-items: center; justify-content: center; gap: 8px; flex-wrap: wrap; margin-top: 14px; }
+.theme-label { font-size: 13px; color: var(--muted); font-weight: 600; }
+.theme-btn { padding: 6px 14px; font-size: 13px; border-radius: 20px; border: 1px solid var(--line); background: var(--bg2); cursor: pointer; transition: filter .08s ease; }
+.theme-btn:hover { border-color: var(--accent2); }
+.theme-btn.active { font-weight: 700; color: #fff; border-color: transparent; }
+.theme-btn[data-theme="auto"].active { background: var(--accent); }
+.theme-btn[data-theme="甲年"].active { background: var(--cyc-a); }
+.theme-btn[data-theme="乙年"].active { background: var(--cyc-b); }
+.theme-btn[data-theme="丙年"].active { background: var(--cyc-c); }
 .song-statuses { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 8px; }
 .status { font-size: 12px; font-weight: 600; }
 .status.st-ok { color: var(--ok); }
@@ -269,6 +382,12 @@ body {
 #play-panels {
   flex: 1; display: flex; flex-direction: column; gap: 10px; min-height: 0;
 }
+/* 播放頁：跟隨 root 主題（body data-cycle） */
+body[data-cycle] #view-play { background: linear-gradient(160deg, var(--cyc-grad1), var(--cyc-grad2)); }
+body[data-cycle] #view-play .panel { background: var(--cyc-soft); border-color: var(--cyc-softline); }
+body[data-cycle] #view-play #play-title { color: var(--cyc-title); }
+body[data-cycle] #view-play .btn.primary { background: var(--cyc-main); border-color: var(--cyc-main); }
+body[data-cycle] #view-play .icon-btn.dark { background: var(--cyc-iconbg); color: var(--cyc-title); }
 .panel {
   background: var(--bg2);
   border: 1px solid var(--line);
@@ -407,6 +526,10 @@ body {
   box-shadow: 0 4px 14px rgba(30,20,10,.35);
 }
 #popup-mini:hover { filter: brightness(1.1); }
+/* 浮動控制面板：跟隨 root 主題（body data-cycle） */
+body[data-cycle] #popup { background: var(--cyc-soft); border-color: var(--cyc-softline); }
+body[data-cycle] #popup-head { background: var(--cyc-main); }
+body[data-cycle] #popup-mini { background: var(--cyc-main); }
 
 /* ===== 轉譜工具 ===== */
 .conv-type-row { display: flex; gap: 14px; flex-wrap: wrap; padding: 10px 0 4px; }
