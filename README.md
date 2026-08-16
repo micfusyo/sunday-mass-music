@@ -9,12 +9,31 @@
 
 ## 快速開始
 
+**一鍵啟動（推薦，不用打指令）：**
+
+- **Windows**：雙擊 `啟動.cmd`
+- **macOS**：雙擊 `啟動.command`（首次若被 Gatekeeper 阻擋，按右鍵 →「打開」）
+
+啟動後會自動開伺服器並在瀏覽器開啟 http://127.0.0.1:8000/；關閉啟動視窗即停止。
+
+**手動啟動：**
+
 ```bash
-python3 serve.py 8000
+python3 serve.py 8000     # Windows 請用：python serve.py 8000
 ```
 
-然後用 Chrome／Edge／Safari 開啟 http://127.0.0.1:8000/ 即可。
 （建議用一般瀏覽器；內嵌 WebView 對未快取的大型 PDF 初次渲染可能較慢。）
+
+### 各平台注意事項
+
+| 平台 | 啟動指令 | 備註 |
+| --- | --- | --- |
+| Windows | `python serve.py 8000`（或 `py -3 serve.py 8000`） | 首次啟動會跳出 Windows 防火牆「允許 Python 存取」提示，請選「允許」；需先安裝 Python 3 並勾選 **Add Python to PATH** |
+| macOS | `python3 serve.py 8000` | 需 Python 3（`xcode-select --install` 或官網安裝）；`啟動.command` 首次開啟用右鍵 →「打開」 |
+| Linux | `python3 serve.py 8000` | 需 Python 3；某些發行版指令為 `python` |
+
+- **OCR 預填簡譜僅支援 macOS**（使用 Apple Vision 框架＋sips）；其他平台按「📷 OCR 預填簡譜」會顯示中文錯誤提示，其餘功能不受影響。
+- **不要直接雙擊 `index.html`**（file:// 開啟）——瀏覽器安全限制會擋掉資料載入，必須先啟動伺服器（一鍵啟動檔已處理）。
 
 ## 主要功能
 
@@ -82,6 +101,7 @@ T:84        速度 BPM（預設 90）
 ## 目錄結構
 
 ```
+啟動.cmd / 啟動.command    # 一鍵啟動（Windows / macOS，雙擊即開伺服器＋瀏覽器）
 serve.py                 # 靜態伺服器＋API（唯一入口）
 index.html               # 六個畫面＋遮罩＋浮動控制面板
 js/app.js                # 全部前端邏輯（狀態、導覽、播放、轉譜 UI）
@@ -156,6 +176,12 @@ python3 tests/test_jianpu.py
 曲目資料與樂譜 PDF 之著作權屬原作者／台灣主教團禮儀及聖樂委員會聖樂組，僅供教會禮儀與個人學習用途，請勿用於商業販售或公開散布。alphaTab（MPL 2.0）與 sonivox.sf2 音源屬各自作者。
 
 ## 版本紀錄
+
+### v1.0.1（2026-08-16）
+
+- 新增一鍵啟動：Windows「`啟動.cmd`」／macOS「`啟動.command`」雙擊即啟動伺服器並自動開瀏覽器（自動找 Python、檢查 8000 埠）。
+- README「快速開始」改為一鍵啟動優先，新增「各平台注意事項」（Windows 防火牆提示與 `python`/`py` 指令、macOS Gatekeeper 右鍵開啟、Linux 指令、OCR 僅支援 macOS、勿直接開 `index.html`）。
+- 標題列版本徽章更新為 v1.0.1。
 
 ### v1.0.0（2026-08-16）
 首個公開版本（GitHub: micfusyo/sunday-mass-music）。

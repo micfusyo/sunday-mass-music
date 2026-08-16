@@ -138,7 +138,7 @@ $('btn-back').addEventListener('click', goBack);
 /* =====================================================================
  * 主題偏好（全站禮儀年配色：root data-cycle 驅動）
  * ===================================================================== */
-const APP_VERSION = 'v1.0.0';
+const APP_VERSION = 'v1.0.1';
 const THEME_KEY = 'massmusic.theme';
 function loadThemePref() {
   const v = localStorage.getItem(THEME_KEY);

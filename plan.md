@@ -220,3 +220,4 @@ vendor/                    # alphaTab + sonivox.sf2 + Bravura 字型
     - 實測：auto→body 甲年綠、固定乙年→全站紅（今天卡/主日列表/選曲列/播放頁/彈窗全部 #b04a41 系，即使瀏覽甲年資料）、甲年卡仍綠、重整後偏好保留、切回 auto 還原；node 測試全過
 - README 新增「禮儀年配色架構（開發者）」章節：三層架構（:root 主色／[data-cycle] 色板／body 驅動）與調色方法、年度卡片例外、主題偏好說明
 - 標題列顯示版本號：APP_VERSION 常數（js/app.js，單一來源）→ boot 時填入 #topbar-ver 徽章；README 新增「版本紀錄」章節（v1.0.0 為首個公開版本，條列主要功能）
+- 一鍵啟動檔：Windows「啟動.cmd」＋macOS「啟動.command」（雙擊即找 Python、檢查 8000 埠、啟動伺服器並自動開瀏覽器；已驗證 macOS 分支正常）；README 快速開始改為一鍵啟動優先，並新增「各平台注意事項」表（Windows python/py 指令＋防火牆提示、macOS Gatekeeper 右鍵開啟、Linux 指令、OCR 僅 macOS、勿直接開 index.html）
