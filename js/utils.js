@@ -374,8 +374,123 @@
     return { entry: null, cycle: tl ? tl.info.cycle : '', main, note: '（本主日無選曲資料）', targetDate: target };
   }
 
+  /* ===== 中英雙語（UI 選單文字）=====
+   * 除了歌詞與曲目資料（曲名等）外，所有選單文字顯示「中文 English」。
+   * 天主教用語對照（避免混用新教用語）：
+   *   彌撒 Mass ・ 主日 Sunday ・ 禮儀年 Liturgical Year ・ 進堂詠 Introit ・ 獻禮詠 Offertory
+   *   領主詠 Communion ・ 禮成詠 Recessional ・ 聖神 Holy Spirit ・ 感恩祭 Eucharist
+   */
+  function bi(zh, en) {
+    return zh + ' ' + en;
+  }
+
+  const CN_DIGITS = { 一: 1, 二: 2, 三: 3, 四: 4, 五: 5, 六: 6, 七: 7, 八: 8, 九: 9 };
+  function cnNumber(s) {
+    if (!s) return 0;
+    s = String(s).replace(/[０-９]/g, (c) => String.fromCharCode(c.charCodeAt(0) - 0xFEE0)); // 全形數字 → 半形
+    if (/^\d+$/.test(s)) return parseInt(s, 10);
+    if (s === '十') return 10;
+    if (s.length === 1) return CN_DIGITS[s] || 0;
+    const i = s.indexOf('十');
+    if (i === -1) return 0;
+    return ((i > 0 ? (CN_DIGITS[s[0]] || 0) : 1) * 10) + (i < s.length - 1 ? (CN_DIGITS[s[i + 1]] || 0) : 0);
+  }
+  const ORDINALS = ['First', 'Second', 'Third', 'Fourth', 'Fifth', 'Sixth', 'Seventh', 'Eighth', 'Ninth',
+    'Tenth', 'Eleventh', 'Twelfth', 'Thirteenth', 'Fourteenth', 'Fifteenth', 'Sixteenth', 'Seventeenth',
+    'Eighteenth', 'Nineteenth', 'Twentieth', 'Twenty-First', 'Twenty-Second', 'Twenty-Third', 'Twenty-Fourth',
+    'Twenty-Fifth', 'Twenty-Sixth', 'Twenty-Seventh', 'Twenty-Eighth', 'Twenty-Ninth', 'Thirtieth',
+    'Thirty-First', 'Thirty-Second', 'Thirty-Third', 'Thirty-Fourth'];
+  function ordinalEn(n) { return ORDINALS[n - 1] || ''; }
+
+  // 固定節日 → 天主教英文名稱（與禮儀曆用語一致）
+  const FEAST_EN = {
+    '耶穌基督普世君王節': 'Solemnity of Our Lord Jesus Christ, King of the Universe',
+    '主受洗節': 'Baptism of the Lord',
+    '主受洗日': 'Baptism of the Lord',
+    '主顯節': 'Epiphany of the Lord',
+    '五旬節主日(聖神降臨節)': 'Pentecost Sunday (Descent of the Holy Spirit)',
+    '聖神降臨節主日': 'Pentecost Sunday',
+    '基督聖體聖血節': 'Corpus Christi (Most Holy Body and Blood of Christ)',
+    '基督聖體聖血節主日': 'Corpus Christi Sunday',
+    '天主之母節': 'Solemnity of Mary, the Holy Mother of God',
+    '天主聖三節': 'Solemnity of the Most Holy Trinity',
+    '天主聖三節主日': 'Trinity Sunday',
+    '復活主日': 'Easter Sunday',
+    '復活節主日': 'Easter Sunday',
+    '春節彌撒': 'Chinese New Year Mass',
+    '農曆新年春節彌撒': 'Chinese New Year (Lunar New Year) Mass',
+    '獻耶穌於聖殿節': 'Presentation of the Lord',
+    '傳教節': 'World Mission Sunday',
+    '傳教節(10月倒數第二主日)': 'World Mission Sunday',
+    '耶穌升天節': 'Solemnity of the Ascension of the Lord',
+    '耶穌升天節主日': 'Ascension Sunday',
+    '耶穌聖誕前夕彌撒': 'Christmas Eve (Vigil) Mass',
+    '耶穌聖誕天明彌撒': 'Christmas Mass During the Day',
+    '耶穌聖誕子夜/黎明彌撒': 'Christmas Mass at Midnight / Dawn',
+    '耶穌聖誕子夜彌撒': 'Christmas Mass at Midnight',
+    '耶穌聖誕黎明彌撒': 'Christmas Mass at Dawn',
+    '耶穌顯聖容': 'Transfiguration of the Lord',
+    '聖伯鐸及聖保祿宗徒': 'Feast of Saints Peter and Paul, Apostles',
+    '聖伯鐸及聖保祿宗徒節': 'Feast of Saints Peter and Paul, Apostles',
+    '聖伯鐸聖保祿宗徒慶日': 'Solemnity of Saints Peter and Paul, Apostles',
+    '聖家節': 'Feast of the Holy Family',
+    '聖家節彌撒': 'Feast of the Holy Family — Mass',
+    '聖母升天節': 'Assumption of the Blessed Virgin Mary',
+    '聖母蒙召升天節': 'Assumption of the Blessed Virgin Mary',
+    '聖灰禮儀(週三)': 'Ash Wednesday',
+    '聖灰禮儀（週三）': 'Ash Wednesday',
+    '聖誕前夕': 'Christmas Eve',
+    '聖週五：主受難日': 'Good Friday: The Passion of the Lord',
+    '聖週六：復活前夕守夜禮': 'Holy Saturday: The Easter Vigil',
+    '聖週四：主的晚餐彌撒': 'Holy Thursday: Mass of the Lord’s Supper',
+    '聖週四：祝聖聖油彌撒': 'Holy Thursday: Chrism Mass',
+    '諸聖節': 'Solemnity of All Saints',
+    '追思已亡': 'Commemoration of All the Faithful Departed (All Souls)',
+    '黎明彌撒': 'Christmas Mass at Dawn',
+    '子夜彌撒': 'Christmas Mass at Midnight',
+    '中華主保-聖趙榮及中華殉道諸聖節': 'Feast of St. John Zhao Rong and the Chinese Martyrs',
+    '中華殉道聖人節主日': 'Sunday of the Holy Chinese Martyrs',
+    '聖枝主日': 'Palm Sunday of the Lord’s Passion',
+  };
+
+  // 主日/節日名稱 → 天主教英文對照（資料本身不翻譯，僅附加英文；無對照回 ''）
+  function sundayNameEn(name) {
+    if (!name) return '';
+    let n = name.trim();
+    const yearMatch = n.match(/^(甲年|乙年|丙年|甲|乙|丙)/);
+    const yearEn = yearMatch ? { 甲: 'Year A', 乙: 'Year B', 丙: 'Year C' }[yearMatch[1].charAt(0)] : '';
+    n = n.replace(/^(甲年|乙年|丙年|甲|乙|丙)/, '');
+    const parts = n.split('/').map((p) => p.trim().replace(/\)+$/, '').replace(/^(甲|乙|丙)/, '')).filter(Boolean);
+    const out = [];
+    // 固定節日對照：以「去除括號與空白」的 key 查表（處理全形/半形括號、空格差異）
+    const normKey = (s) => s.replace(/[（）()\s]/g, '');
+    const FEAST_NORM = {};
+    for (const k of Object.keys(FEAST_EN)) FEAST_NORM[normKey(k)] = FEAST_EN[k];
+    for (const p of parts) {
+      // 規律編號主日：常年期/將臨期/四旬期/復活期 第N主日
+      const m = p.match(/^(常年期|將臨期|四旬期|復活期)第(.+?)主日$/);
+      if (m) {
+        const season = { 常年期: 'in Ordinary Time', 將臨期: 'of Advent', 四旬期: 'of Lent', 復活期: 'of Easter' }[m[1]];
+        const ord = ordinalEn(cnNumber(m[2]));
+        if (season && ord) { out.push(`${ord} Sunday ${season}`); continue; }
+      }
+      const pw = p.replace(/^聖週選曲\s*/, '');
+      if (FEAST_NORM[normKey(pw)]) { out.push(FEAST_NORM[normKey(pw)]); continue; }
+      if (FEAST_NORM[normKey(p)]) { out.push(FEAST_NORM[normKey(p)]); continue; }
+    }
+    if (!out.length) return '';
+    const body = out.join(' / ');
+    return yearEn ? `${yearEn}: ${body}` : body;
+  }
+
+  // 禮儀年 → Year A/B/C
+  function cycleEn(cycle) {
+    return { 甲年: 'Year A', 乙年: 'Year B', 丙年: 'Year C' }[cycle] || '';
+  }
+
   return {
     esc, fifthsToPc, degreeOf, assembleJianpuDigits, groupMeasures, ocrTokensToJianpu,
     easterSunday, adventSunday, liturgicalDay, normalizeSundayName, matchSundayName, todaySundayInfo, fmtDateCn,
+    bi, sundayNameEn, cycleEn,
   };
 });

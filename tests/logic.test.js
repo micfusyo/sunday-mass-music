@@ -7,7 +7,8 @@
  */
 const assert = require('assert');
 const { esc, degreeOf, fifthsToPc, assembleJianpuDigits, groupMeasures, ocrTokensToJianpu,
-  easterSunday, adventSunday, liturgicalDay, normalizeSundayName, matchSundayName, todaySundayInfo, fmtDateCn } = require('../js/utils.js');
+  easterSunday, adventSunday, liturgicalDay, normalizeSundayName, matchSundayName, todaySundayInfo, fmtDateCn,
+  bi, sundayNameEn, cycleEn } = require('../js/utils.js');
 const D = (y, m, d) => new Date(y, m - 1, d); // 本地日期 helper
 const nameOf = (d) => { const l = liturgicalDay(d); return l ? l.name : null; };
 const cycleOf = (d) => { const l = liturgicalDay(d); return l ? l.cycle : null; };
@@ -235,4 +236,43 @@ const t4info = todaySundayInfo(D(2026, 8, 16), emptyLib);
 assert.strictEqual(t4info.main, '常年期第18主日');
 assert.strictEqual(t4info.entry, null);
 
-console.log('✅ tests/logic.test.js 全部通過（esc / fifthsToPc / degreeOf / assembleJianpuDigits / groupMeasures / ocrTokensToJianpu / 禮儀曆）');
+/* ---------- bi（中英雙語） ---------- */
+assert.strictEqual(bi('播放', 'Play'), '播放 Play');
+assert.strictEqual(bi('主日彌撒', 'Sunday Mass'), '主日彌撒 Sunday Mass');
+
+/* ---------- cycleEn（禮儀年 → Year A/B/C） ---------- */
+assert.strictEqual(cycleEn('甲年'), 'Year A');
+assert.strictEqual(cycleEn('乙年'), 'Year B');
+assert.strictEqual(cycleEn('丙年'), 'Year C');
+assert.strictEqual(cycleEn('所有主日彌撒曲目'), '');
+
+/* ---------- sundayNameEn（主日名稱 → 天主教英文） ---------- */
+// 規律編號主日
+assert.strictEqual(sundayNameEn('甲常年期第17主日'), 'Year A: Seventeenth Sunday in Ordinary Time');
+assert.strictEqual(sundayNameEn('丙將臨期第1主日'), 'Year C: First Sunday of Advent');
+assert.strictEqual(sundayNameEn('乙四旬期第3主日'), 'Year B: Third Sunday of Lent');
+assert.strictEqual(sundayNameEn('復活期第2主日'), 'Second Sunday of Easter');
+assert.strictEqual(sundayNameEn('丙常年期第６主日'), 'Year C: Sixth Sunday in Ordinary Time'); // 全形數字
+// 固定節日（天主教用語）
+assert.strictEqual(sundayNameEn('聖母蒙召升天節'), 'Assumption of the Blessed Virgin Mary');
+assert.strictEqual(sundayNameEn('五旬節主日(聖神降臨節)'), 'Pentecost Sunday (Descent of the Holy Spirit)');
+assert.strictEqual(sundayNameEn('聖週四：主的晚餐彌撒'), 'Holy Thursday: Mass of the Lord’s Supper');
+assert.strictEqual(sundayNameEn('甲年聖週選曲 聖枝主日'), 'Year A: Palm Sunday of the Lord’s Passion');
+assert.strictEqual(sundayNameEn('甲年傳教節'), 'Year A: World Mission Sunday');
+assert.strictEqual(sundayNameEn('中華主保-聖趙榮及中華殉道諸聖節'), 'Feast of St. John Zhao Rong and the Chinese Martyrs');
+// 合併名稱（含 '/'）
+assert.strictEqual(sundayNameEn('甲年耶穌基督普世君王節 /甲常年期第34主日'),
+  'Year A: Solemnity of Our Lord Jesus Christ, King of the Universe / Thirty-Fourth Sunday in Ordinary Time');
+assert.strictEqual(sundayNameEn('主受洗日/常年期第1主日'), 'Baptism of the Lord / First Sunday in Ordinary Time');
+assert.strictEqual(sundayNameEn('傳教節/乙常年期第29主日)'), 'World Mission Sunday / Twenty-Ninth Sunday in Ordinary Time');
+// 資料中全部 167 個主日名稱都要有英文對照
+const realLib = require('../data/library.json');
+let missing = 0;
+for (const y of ['甲年', '乙年', '丙年']) {
+  for (const s of realLib[y].sundays) {
+    if (!sundayNameEn(s.name)) { missing++; console.error('無英文對照:', s.name); }
+  }
+}
+assert.strictEqual(missing, 0, '資料內所有主日名稱都應有英文對照');
+
+console.log('✅ tests/logic.test.js 全部通過（esc / fifthsToPc / degreeOf / assembleJianpuDigits / groupMeasures / ocrTokensToJianpu / 禮儀曆 / 中英雙語）');

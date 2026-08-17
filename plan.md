@@ -221,3 +221,15 @@ vendor/                    # alphaTab + sonivox.sf2 + Bravura 字型
 - README 新增「禮儀年配色架構（開發者）」章節：三層架構（:root 主色／[data-cycle] 色板／body 驅動）與調色方法、年度卡片例外、主題偏好說明
 - 標題列顯示版本號：APP_VERSION 常數（js/app.js，單一來源）→ boot 時填入 #topbar-ver 徽章；README 新增「版本紀錄」章節（v1.0.0 為首個公開版本，條列主要功能）
 - 一鍵啟動檔：Windows「啟動.cmd」＋macOS「啟動.command」（雙擊即找 Python、檢查 8000 埠、啟動伺服器並自動開瀏覽器；已驗證 macOS 分支正常）；README 快速開始改為一鍵啟動優先，並新增「各平台注意事項」表（Windows python/py 指令＋防火牆提示、macOS Gatekeeper 右鍵開啟、Linux 指令、OCR 僅 macOS、勿直接開 index.html）
+
+## 中英雙語版（天主教用語）
+- ✅ 已實作（2026/8/17）：除了歌詞與曲目資料（曲名等）外，所有選單文字都加上英文，成為中英文版；同時全面檢查中英文皆為天主教用詞（避免混用基督教／新教用語）
+  - utils.js 新增：`bi(zh,en)`（中英並排 helper）、`sundayNameEn(name)`（167 個主日名稱→天主教英文，規律編號主日＋固定節日對照表，處理年級前綴／全形數字／合併名稱／尾括號）、`cycleEn()`（甲年→Year A 等）
+  - index.html：頂欄標題、頁面提示、參數頁全部標籤與選項（音量/KEY/速度/重複次數/顯示面板/自動捲動/返回）、轉譜工具全部說明、播放頁按鈕與面板標籤、確認框、PDF 遮罩、控制面板、留言板（類別/暱稱/送出/內容）、版權與免責聲明（中英全文）
+  - app.js：主頁卡片（今天/甲/乙/丙/所有）、統計行、主題選擇器、主日卡片（中文＋英文副行）、選曲列表按鈕與狀態徽章、播放清單、參數頁動態文字、播放頁 meta 行與按鈕、轉譜工具、所有 toast／確認框（約 50 處）
+  - serve.py：所有會顯示在前端的 API 錯誤訊息雙語化（上傳格式驗證、OCR 檢查、留言驗證、官方 PDF 下載等）
+  - styles.css：`.card-en`（卡片英文副行）、`.legal-en`、topbar 標題可換行、按鈕可換行
+  - 天主教用語對照（刻意不用新教用語）：彌撒 Mass（非禮拜/崇拜）、主日 Sunday、禮儀年 Liturgical Year、常年期 Ordinary Time、將臨期 Advent、四旬期 Lent、聖神 Holy Spirit（非聖靈）、聖週 Holy Week、主受難日 Good Friday、復活前夕守夜禮 Easter Vigil、領主詠 Communion、進堂詠 Introit、聖母蒙召升天節 Assumption of the Blessed Virgin Mary 等
+  - 用語掃描：UI 檔（index.html/js/app.js/js/utils.js/css/styles.css/serve.py）grep 新教用詞（禮拜/崇拜/聖靈/牧師/受難週/教會年/聖餐/洗禮/團契/敬拜…）零命中；英文側（worship/pastor/sunday service…）亦零命中
+  - 測試：tests/logic.test.js 新增 bi／cycleEn／sundayNameEn 測試（含全形數字、合併名稱、尾括號、以及「資料內 167 個主日名稱全部要有英文對照」的完整性檢查），node＋python 全過
+  - 實測：主頁（今天卡含英文主日名＋Year A、四張年度卡、統計、主題、留言板、雙語聲明）、乙年主日列表（Year B: Thirty-Second Sunday in Ordinary Time 等）、選曲列表（👁 預覽 Preview／🎚 參數 Params／🗑 刪除 Delete）、參數頁（Lead Instrument／Church Organ／Loop Forever）、播放頁（meta 行 KEY/Speed/Volume、控制面板 播放控制 Playback Controls、alphaTab 正常渲染 28 個簡譜數字）、留言板 API 回歸正常（類別 value 維持中文不變）

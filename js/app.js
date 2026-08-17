@@ -8,19 +8,19 @@
 
 const $ = (id) => document.getElementById(id);
 // 純函式（esc／degreeOf／fifthsToPc／ocrTokensToJianpu）由 js/utils.js 提供（Node 測試共用）
-const { esc, degreeOf, fifthsToPc, ocrTokensToJianpu } = MusicUtils;
+const { esc, degreeOf, fifthsToPc, ocrTokensToJianpu, bi, sundayNameEn, cycleEn } = MusicUtils;
 
 const INSTRUMENTS = [
-  { id: 'auto',  name: '依譜面指示（無則用管風琴）', program: null },
-  { id: 'organ', name: '管風琴（教堂）',  program: 19 },
-  { id: 'piano', name: '鋼琴',            program: 0 },
-  { id: 'flute', name: '長笛',            program: 73 },
-  { id: 'violin',name: '小提琴',          program: 40 },
-  { id: 'cello', name: '大提琴',          program: 42 },
-  { id: 'harp',  name: '豎琴',            program: 46 },
-  { id: 'trumpet',name: '小號',           program: 56 },
-  { id: 'voice', name: '人聲（合唱）',     program: 52 },
-  { id: 'marimba',name: '木琴',           program: 12 },
+  { id: 'auto',  name: '依譜面指示（無則用管風琴） Follow score (organ if unspecified)', program: null },
+  { id: 'organ', name: '管風琴（教堂） Church Organ',  program: 19 },
+  { id: 'piano', name: '鋼琴 Piano',            program: 0 },
+  { id: 'flute', name: '長笛 Flute',            program: 73 },
+  { id: 'violin',name: '小提琴 Violin',          program: 40 },
+  { id: 'cello', name: '大提琴 Cello',          program: 42 },
+  { id: 'harp',  name: '豎琴 Harp',            program: 46 },
+  { id: 'trumpet',name: '小號 Trumpet',           program: 56 },
+  { id: 'voice', name: '人聲（合唱） Voice (Choir)',     program: 52 },
+  { id: 'marimba',name: '木琴 Marimba',           program: 12 },
 ];
 const instrumentById = (id) => INSTRUMENTS.find((i) => i.id === id) || INSTRUMENTS[0];
 
@@ -77,10 +77,10 @@ function statusBadges(songId) {
   const mx = musicXmlSource(songId);
   const pv = u.pdf ? 'st-ok' : 'st-no';
   const pl = mx ? 'st-ok' : 'st-no';
-  const mxText = mx ? (mx.type === 'seed' ? '可播放（內建）' : '可播放') : '不可播放';
+  const mxText = mx ? (mx.type === 'seed' ? '可播放（內建） Playable (built-in)' : '可播放 Playable') : '不可播放 Not playable';
   return `
-    <span class="status ${pv}" title="${u.pdf ? '已上傳樂譜 PDF，可預覽' : '尚未上傳樂譜 PDF'}">📄 ${u.pdf ? '可預覽' : '不可預覽'}</span>
-    <span class="status ${pl}" title="${mx ? (mx.type === 'seed' ? 'MusicXML 來自內建資料庫（seed／OMR 匯入），按「🎚 參數」可上傳覆蓋' : '已上傳 MusicXML，可播放') : '尚未上傳 MusicXML'}">🎵 ${mxText}</span>`;
+    <span class="status ${pv}" title="${u.pdf ? '已上傳樂譜 PDF，可預覽 Uploaded score PDF, preview available' : '尚未上傳樂譜 PDF No score PDF uploaded'}">📄 ${u.pdf ? '可預覽 Preview' : '不可預覽 No preview'}</span>
+    <span class="status ${pl}" title="${mx ? (mx.type === 'seed' ? 'MusicXML 來自內建資料庫（seed／OMR 匯入），按「🎚 參數」可上傳覆蓋 MusicXML from the built-in library (seed / OMR import); upload in “Params” to override' : '已上傳 MusicXML，可播放 Uploaded MusicXML, playable') : '尚未上傳 MusicXML No MusicXML uploaded'}">🎵 ${mxText}</span>`;
 }
 async function loadUploadStatus() {
   try {
@@ -121,7 +121,7 @@ function showView(name, opts = {}) {
 function pushView(name) { state.stack.push(name); }
 function goBack() {
   const prev = state.stack.pop();
-  if (state.stack.length === 0) { showView('home'); $('topbar-title').textContent = '主日彌撒歌曲播放程式'; return; }
+  if (state.stack.length === 0) { showView('home'); $('topbar-title').textContent = bi('主日彌撒歌曲播放程式', 'Sunday Mass Music Player'); return; }
   const to = state.stack[state.stack.length - 1];
   switch (to) {
     case 'sundays': renderSundays(); break;
@@ -138,7 +138,7 @@ $('btn-back').addEventListener('click', goBack);
 /* =====================================================================
  * 主題偏好（全站禮儀年配色：root data-cycle 驅動）
  * ===================================================================== */
-const APP_VERSION = 'v1.0.1';
+const APP_VERSION = 'v1.0.2';
 const THEME_KEY = 'massmusic.theme';
 function loadThemePref() {
   const v = localStorage.getItem(THEME_KEY);
@@ -159,11 +159,11 @@ function applySiteTheme() {
   if (cycle) document.body.dataset.cycle = cycle;
   else delete document.body.dataset.cycle;
 }
-function saveThemePref(pref) {
+function  saveThemePref(pref) {
   state.themePref = pref === 'auto' ? 'auto' : pref;
   localStorage.setItem(THEME_KEY, state.themePref);
   applySiteTheme();
-  toast(state.themePref === 'auto' ? '主題：自動跟隨禮儀年 🎯' : `主題：固定 ${state.themePref} 配色 🎨`);
+  toast(state.themePref === 'auto' ? bi('主題：自動跟隨禮儀年 🎯', 'Theme: auto-follow the liturgical year 🎯') : `主題：固定 ${state.themePref} 配色 🎨 ${'Theme: fixed ' + cycleEn(state.themePref) + ' colors 🎨'}`);
   renderHome();
 }
 
@@ -171,11 +171,12 @@ function saveThemePref(pref) {
  * 主頁
  * ===================================================================== */
 function renderHome() {
+  const yearEnMap = { 甲年: 'Year A', 乙年: 'Year B', 丙年: 'Year C' };
   const cards = [
-    { key: '甲年', title: '甲年主日彌撒曲目', sub: () => yearStats('甲年') },
-    { key: '乙年', title: '乙年主日彌撒曲目', sub: () => yearStats('乙年') },
-    { key: '丙年', title: '丙年主日彌撒曲目', sub: () => yearStats('丙年') },
-    { key: '所有主日彌撒曲目', title: '所有主日彌撒曲目', sub: () => `全部 ${Object.keys(state.idx).length} 首曲目` },
+    { key: '甲年', title: '甲年主日彌撒曲目', en: 'Year A Sunday Mass Repertoire', sub: () => yearStats('甲年') },
+    { key: '乙年', title: '乙年主日彌撒曲目', en: 'Year B Sunday Mass Repertoire', sub: () => yearStats('乙年') },
+    { key: '丙年', title: '丙年主日彌撒曲目', en: 'Year C Sunday Mass Repertoire', sub: () => yearStats('丙年') },
+    { key: '所有主日彌撒曲目', title: '所有主日彌撒曲目', en: 'All Sundays: Complete Repertoire', sub: () => `全部 ${Object.keys(state.idx).length} 首曲目 ${Object.keys(state.idx).length} songs in total` },
   ];
   // 今天的主日/節日推薦（置於年度卡片之前）
   let todayCard = '';
@@ -183,17 +184,19 @@ function renderHome() {
   const tInfo = MusicUtils.todaySundayInfo(today, state.lib);
   if (tInfo && tInfo.main) {
     const wd = ['日', '一', '二', '三', '四', '五', '六'][today.getDay()];
+    const wdEn = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'][today.getDay()];
+    const cycEn = cycleEn(tInfo.cycle);
     todayCard = `
     <button class="card main-card today-card" id="card-today">
-      <span class="card-title">📅 今天的主日/節日推薦</span>
-      <span class="card-sub">${esc(MusicUtils.fmtDateCn(today))}（星期${wd}）・${esc(tInfo.cycle)}</span>
-      <span class="today-name">${esc(tInfo.main)}</span>
+      <span class="card-title">📅 今天的主日/節日推薦 <span class="card-en">Today's Sunday / Feast Day</span></span>
+      <span class="card-sub">${esc(MusicUtils.fmtDateCn(today))}（星期${wd} ${wdEn}）・${esc(tInfo.cycle)}${cycEn ? ' ' + esc(cycEn) : ''}</span>
+      <span class="today-name">${esc(tInfo.main)}<span class="card-en">${esc(sundayNameEn(tInfo.main))}</span></span>
       ${tInfo.note ? `<span class="today-note">${esc(tInfo.note)}</span>` : ''}
     </button>`;
   }
   $('home-cards').innerHTML = todayCard + cards.map((c) => `
     <button class="card main-card" data-key="${esc(c.key)}"${['甲年', '乙年', '丙年'].includes(c.key) ? ` data-cycle="${esc(c.key)}"` : ''}>
-      <span class="card-title">${esc(c.title)}</span>
+      <span class="card-title">${esc(c.title)} <span class="card-en">${esc(c.en)}</span></span>
       <span class="card-sub">${esc(c.sub())}</span>
     </button>`).join('');
   $('home-cards').querySelectorAll('.card').forEach((el) => {
@@ -223,27 +226,30 @@ function renderHome() {
     const src = musicXmlSource(id);
     if (src) { mxCount++; if (src.type === 'seed') mxSeed++; }
   }
-  const seedPart = mxSeed > 0 ? `（內建 ${mxSeed}）` : '';
+  const seedNote = mxSeed > 0 ? `（內建 ${mxSeed}） (built-in ${mxSeed})` : '';
+  const libN = Object.keys(state.idx).length;
   $('home-stats').textContent =
-    `音樂庫：${Object.keys(state.idx).length} 首曲目｜可播放 MusicXML：${mxCount} 首${seedPart}｜已上傳樂譜 PDF：${pdfCount} 張｜` +
-    '（來源：台灣主教團禮儀及聖樂委員會聖樂組 主日彌撒選曲參考曲目）';
+    `音樂庫：${libN} 首曲目 Library: ${libN} songs｜` +
+    `可播放 MusicXML：${mxCount} 首${seedNote} Playable MusicXML: ${mxCount}｜` +
+    `已上傳樂譜 PDF：${pdfCount} 張 Uploaded score PDFs: ${pdfCount}｜` +
+    bi('（來源：台灣主教團禮儀及聖樂委員會聖樂組 主日彌撒選曲參考曲目）', '(Source: Sacred Music Section, Chinese Regional Bishops\' Conference — Sunday Mass Suggested Repertoire)');
   // 主題偏好：自動跟隨禮儀年或固定某一年（root data-cycle 全站同步）
   const themeOpts = [
-    { key: 'auto', label: '🎯 自動跟隨今天' },
-    { key: '甲年', label: '甲年' },
-    { key: '乙年', label: '乙年' },
-    { key: '丙年', label: '丙年' },
+    { key: 'auto', label: '🎯 自動跟隨今天 Auto (Today)' },
+    { key: '甲年', label: '甲年 Year A' },
+    { key: '乙年', label: '乙年 Year B' },
+    { key: '丙年', label: '丙年 Year C' },
   ];
-  $('home-theme').innerHTML = '<span class="theme-label">🎨 主題配色：</span>' +
+  $('home-theme').innerHTML = '<span class="theme-label">🎨 主題配色 Theme:</span>' +
     themeOpts.map((o) => `<button class="theme-btn${state.themePref === o.key ? ' active' : ''}" data-theme="${o.key}">${o.label}</button>`).join('');
   $('home-theme').querySelectorAll('[data-theme]').forEach((b) => {
     b.addEventListener('click', () => saveThemePref(b.dataset.theme));
   });
   // 清除所有本機資料（改名／刪除／自訂曲目／每曲參數／轉譜暫存／面板位置）
-  $('home-clean').innerHTML = '<button id="btn-clean-local" class="btn mini">🧹 清除所有本機資料</button>';
+  $('home-clean').innerHTML = '<button id="btn-clean-local" class="btn mini">🧹 清除所有本機資料 Clear Local Data</button>';
   $('btn-clean-local').addEventListener('click', () => {
     confirmDialog(
-      '確定要清除所有本機資料嗎？\n（將刪除：曲名修改、刪除／還原記錄、自訂曲目、每曲播放參數、轉譜暫存與控制面板位置）',
+      bi('確定要清除所有本機資料嗎？\n（將刪除：曲名修改、刪除／還原記錄、自訂曲目、每曲播放參數、轉譜暫存與控制面板位置）', 'Clear all local data?\n(Deletes: renamed titles, delete / restore history, custom songs, per-song playback settings, converter drafts, and control-panel position)'),
       () => {
         const keys = [];
         for (let i = 0; i < localStorage.length; i++) {
@@ -254,16 +260,16 @@ function renderHome() {
         state.playlistSel = {};
         updatePlaylistBar();
         renderHome();
-        toast('已清除所有本機資料 ✅');
+        toast(bi('已清除所有本機資料 ✅', 'All local data cleared ✅'));
       },
-      '🧹 清除');
+      '🧹 清除 Clear');
   });
 }
 function yearStats(year) {
   const sun = state.lib[year] && state.lib[year].sundays;
   if (!sun) return '';
   const n = sun.reduce((a, s) => a + s.songs.length, 0);
-  return `${sun.length} 個主日 / 節日，${n} 條選曲`;
+  return `${sun.length} 個主日 / 節日，${n} 條選曲 ${sun.length} Sundays / Feasts · ${n} selections`;
 }
 function openYear(year) {
   state.year = year;
@@ -289,44 +295,45 @@ async function loadMessages() {
     state.messages = await r.json();
   } catch (e) {
     state.messages = [];
-    $('board-list').innerHTML = '<p class="board-empty">留言載入失敗（伺服器未啟動？）</p>';
+    $('board-list').innerHTML = '<p class="board-empty">留言載入失敗（伺服器未啟動？） Failed to load messages (is the server running?)</p>';
     return;
   }
   renderMessages();
 }
+const catEn = { '操作問題': 'Usage Issue', '功能建議': 'Feature Suggestion', '侵權處理': 'Copyright' };
 function renderMessages() {
   const list = $('board-list');
   const msgs = state.messages || [];
   if (!msgs.length) {
-    list.innerHTML = '<p class="board-empty">尚無留言，歡迎留下第一則！</p>';
+    list.innerHTML = '<p class="board-empty">尚無留言，歡迎留下第一則！ No messages yet — be the first!</p>';
     return;
   }
   list.innerHTML = msgs.map((m) => `
     <div class="board-msg">
       <div class="board-msg-head">
-        <span class="board-cat">${catEmoji[m.category] || '📝'} ${esc(m.category || '')}</span>
-        <span class="board-msg-name">${esc(m.name || '匿名')}</span>
+        <span class="board-cat">${catEmoji[m.category] || '📝'} ${esc(m.category || '')} ${esc(catEn[m.category] || '')}</span>
+        <span class="board-msg-name">${esc(m.name || '匿名 Anonymous')}</span>
         <span class="board-msg-time">${esc(fmtTs(m.ts))}</span>
-        <button class="btn mini danger" data-del="${esc(m.id || '')}" title="刪除留言">🗑</button>
+        <button class="btn mini danger" data-del="${esc(m.id || '')}" title="刪除留言 Delete Message">🗑</button>
       </div>
       <div class="board-msg-body">${esc(m.content || '').replace(/\n/g, '<br>')}</div>
     </div>`).join('');
   list.querySelectorAll('[data-del]').forEach((btn) => {
     btn.addEventListener('click', () => {
-      confirmDialog('確定要刪除這則留言嗎？', async () => {
+      confirmDialog(bi('確定要刪除這則留言嗎？', 'Delete this message?'), async () => {
         try {
           const r = await fetch('api/messages?id=' + encodeURIComponent(btn.dataset.del), { method: 'DELETE' });
           if (!r.ok) throw new Error('bad status');
-          toast('留言已刪除');
+          toast(bi('留言已刪除', 'Message deleted'));
           loadMessages();
-        } catch (e) { toast('刪除失敗'); }
-      }, '🗑 刪除');
+        } catch (e) { toast(bi('刪除失敗', 'Delete failed')); }
+      }, '🗑 刪除 Delete');
     });
   });
 }
 function submitMessage() {
   const content = $('board-content').value.trim();
-  if (!content) { toast('請填寫留言內容'); return; }
+  if (!content) { toast(bi('請填寫留言內容', 'Please enter a message')); return; }
   fetch('api/messages', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
@@ -336,11 +343,11 @@ function submitMessage() {
       content,
     }),
   }).then((r) => r.json()).then((j) => {
-    if (!j.ok) { toast(j.error || '送出失敗'); return; }
+    if (!j.ok) { toast(j.error || bi('送出失敗', 'Send failed')); return; }
     $('board-content').value = '';
-    toast('留言已送出，感謝回饋 🙏');
+    toast(bi('留言已送出，感謝回饋 🙏', 'Message sent, thank you 🙏'));
     loadMessages();
-  }).catch(() => toast('送出失敗（伺服器未啟動？）'));
+  }).catch(() => toast(bi('送出失敗（伺服器未啟動？）', 'Send failed (is the server running?)')));
 }
 
 /* =====================================================================
@@ -358,11 +365,12 @@ function sundayList() {
 }
 function renderSundays() {
   const list = sundayList();
-  const title = state.year === '所有主日彌撒曲目' ? '所有主日 / 節日名稱' : `${state.year} 主日 / 節日名稱`;
+  const allYear = state.year === '所有主日彌撒曲目';
+  const title = allYear ? bi('所有主日 / 節日名稱', 'All Sundays / Feasts') : `${state.year} 主日 / 節日名稱 ${cycleEn(state.year)}: Sundays / Feasts`;
   $('sundays-title').textContent = title;
   const box = $('sundays-cards');
   box.innerHTML = `
-    <div class="search-row"><input id="sunday-search" type="search" placeholder="搜尋主日 / 節日名稱…"></div>
+    <div class="search-row"><input id="sunday-search" type="search" placeholder="搜尋主日 / 節日名稱… Search Sundays / Feasts…"></div>
     <div id="sunday-grid" class="card-grid"></div>`;
   renderSundayGrid(list);
   $('sunday-search').addEventListener('input', (e) => {
@@ -374,10 +382,11 @@ function renderSundayGrid(list) {
   const grid = $('sunday-grid');
   grid.innerHTML = list.map((x) => {
     const n = x.sunday.songs.length;
+    const en = sundayNameEn(x.sunday.name);
     return `
     <button class="card" data-year="${esc(x.year)}" data-idx="${esc(x.sunday.name)}">
-      <span class="card-title">${esc(x.sunday.name)}</span>
-      <span class="card-sub">${n} 條選曲</span>
+      <span class="card-title">${esc(x.sunday.name)}${en ? ` <span class="card-en">${esc(en)}</span>` : ''}</span>
+      <span class="card-sub">${n} 條選曲 ${n} selections</span>
     </button>`;
   }).join('');
   grid.querySelectorAll('.card').forEach((el) => {
@@ -444,12 +453,12 @@ function addDeleted(songId) {
 function updatePlaylistBar() {
   const n = Object.keys(state.playlistSel).length;
   $('playlist-bar').hidden = n === 0;
-  $('playlist-count').textContent = `播放清單（${n} 首）`;
+  $('playlist-count').textContent = `播放清單（${n} 首） Playlist (${n} songs)`;
 }
 
 async function renderSongs() {
   const s = state.sunday;
-  $('songs-title').textContent = `${state.year}・${s.name} — 選曲參考曲目`;
+  $('songs-title').textContent = `${state.year}・${s.name} — 選曲參考曲目 Suggested Repertoire`;
   $('songs-notes').textContent = s.notes ? s.notes : '';
   // 每首曲目的 id（sha1(pdf)[:12]，由載入時建立的 pdfToId 快取取得；自訂曲目另有 id）
   const official = await Promise.all(s.songs.map(async (song, i) => ({
@@ -487,30 +496,30 @@ async function renderSongs() {
   $('songs-cards').innerHTML = visible.map((song) => {
     const u = uploadOf(song.id);
     const canPick = !!(u.pdf || musicXmlSource(song.id)); // 可預覽或可播放才可加入播放清單
-    const title = songDisplayName(song) || (song.custom ? '（未命名曲目）' : '');
+    const title = songDisplayName(song) || (song.custom ? '（未命名曲目） (Untitled)' : '');
     return `
     <div class="song-row${song.custom ? ' custom-row' : ''}" data-i="${song.i}">
       <input type="checkbox" class="song-check" data-i="${song.i}"
              ${state.playlistSel[song.id] ? 'checked' : ''}
              ${canPick ? '' : 'disabled'}
-             title="${canPick ? '加入播放清單' : '需先到「🎚 參數」上傳 PDF 或 MusicXML，才能加入播放清單'}">
+             title="${canPick ? '加入播放清單 Add to playlist' : '需先到「🎚 參數」上傳 PDF 或 MusicXML，才能加入播放清單 Upload a PDF or MusicXML in “Params” first'}">
       <span class="song-title">${song.i + 1}. ${esc(title)}</span>
       <span class="song-statuses">${statusBadges(song.id)}</span>
       <span class="song-actions">
-        <button class="btn mini" data-act="viewpdf" ${u.pdf ? '' : 'disabled'} title="預覽已上傳的樂譜 PDF，確認是否為此曲（避免同名不同調）">👁 預覽</button>
-        <button class="btn mini" data-act="params" title="參數設置（含上傳 PDF / MusicXML）">🎚 參數</button>
-        <button class="btn mini" data-act="rename" title="修改曲名">✏ 改名</button>
-        <button class="btn mini danger" data-act="del" title="刪除曲目">🗑 刪除</button>
-        <button class="btn mini" data-act="add" title="在下方新增一空白曲目">➕ 添加</button>
+        <button class="btn mini" data-act="viewpdf" ${u.pdf ? '' : 'disabled'} title="預覽已上傳的樂譜 PDF，確認是否為此曲（避免同名不同調） Preview the uploaded score PDF to confirm it matches (avoid same-name, different-key pieces)">👁 預覽 Preview</button>
+        <button class="btn mini" data-act="params" title="參數設置（含上傳 PDF / MusicXML） Params (upload PDF / MusicXML)">🎚 參數 Params</button>
+        <button class="btn mini" data-act="rename" title="修改曲名 Rename">✏ 改名 Rename</button>
+        <button class="btn mini danger" data-act="del" title="刪除曲目 Delete">🗑 刪除 Delete</button>
+        <button class="btn mini" data-act="add" title="在下方新增一空白曲目 Add an empty song below">➕ 添加 Add</button>
       </span>
     </div>`;
-  }).join('') || '<p class="song-notes">此主日已無顯示曲目。</p>';
+  }).join('') || '<p class="song-notes">此主日已無顯示曲目。 No songs remain for this Sunday.</p>';
 
   // 已隱藏（刪除）曲目：提供還原
   const hiddenCount = songs.length - visible.length;
   $('songs-restore').innerHTML = hiddenCount > 0
-    ? `<span class="restore-hint">已隱藏 ${hiddenCount} 首曲目
-        <button id="btn-restore-songs" class="btn mini">↩ 還原此主日</button></span>`
+    ? `<span class="restore-hint">已隱藏 ${hiddenCount} 首曲目 ${hiddenCount} song(s) hidden
+        <button id="btn-restore-songs" class="btn mini">↩ 還原此主日 Restore This Sunday</button></span>`
     : '';
   if (hiddenCount > 0) {
     $('btn-restore-songs').addEventListener('click', () => {
@@ -540,7 +549,7 @@ async function renderSongs() {
     });
   });
   updatePlaylistBar();
-  showView('songs', { title: '選曲參考曲目' });
+  showView('songs', { title: bi('選曲參考曲目', 'Suggested Repertoire') });
 }
 
 function onSongAction(act, song, row) {
@@ -559,14 +568,14 @@ function onSongAction(act, song, row) {
       break;
     case 'del':
       confirmDialog(
-        `確定要從此列表刪除「${songDisplayName(song) || (song.custom ? '未命名曲目' : '')}」嗎？\n（僅從本程式的顯示清單移除，不會刪除上傳檔案）`,
+        bi(`確定要從此列表刪除「${songDisplayName(song) || (song.custom ? '未命名曲目' : '')}」嗎？\n（僅從本程式的顯示清單移除，不會刪除上傳檔案）`, `Delete “${songDisplayName(song) || (song.custom ? 'Untitled' : '')}” from this list?\n(Removes it from the displayed list only; uploaded files are kept.)`),
         () => {
           addDeleted(song.id);
           delete state.playlistSel[song.id];
           updatePlaylistBar();
           renderSongs();
         },
-        '🗑 刪除');
+        '🗑 刪除 Delete');
       break;
     case 'add': {
       // 在該曲目下方新增一空白自訂曲目（曲名用「✏ 改名」填寫）
@@ -582,8 +591,8 @@ function onSongAction(act, song, row) {
 /* ---------- PDF 預覽遮罩（列表「👁 預覽」） ---------- */
 function openPdfOverlay(song, songId) {
   const u = uploadOf(songId);
-  if (!u.pdf) { toast('尚未上傳樂譜 PDF，請先到「🎚 參數」上傳'); return; }
-  $('pdf-overlay-title').textContent = `${songDisplayName(song)} — 樂譜 PDF`;
+  if (!u.pdf) { toast(bi('尚未上傳樂譜 PDF，請先到「🎚 參數」上傳', 'No score PDF uploaded yet; upload it in “Params” first')); return; }
+  $('pdf-overlay-title').textContent = `${songDisplayName(song)} — 樂譜 PDF Score PDF`;
   $('pdf-overlay-body').innerHTML = `<iframe src="${esc(uploadUrl(songId, 'pdf'))}" title="樂譜 PDF"></iframe>`;
   $('pdf-overlay').hidden = false;
   document.body.style.overflow = 'hidden';
@@ -600,7 +609,7 @@ $('pdf-overlay').addEventListener('click', (e) => {
 
 /* ---------- 自製確認對話框（取代原生 confirm，避免 WebView 卡死主執行緒） ---------- */
 let confirmCb = null;
-function confirmDialog(msg, onYes, yesLabel = '確定') {
+function confirmDialog(msg, onYes, yesLabel = bi('確定', 'Confirm')) {
   $('confirm-msg').textContent = msg;
   $('confirm-yes').textContent = yesLabel;
   confirmCb = onYes;
@@ -704,7 +713,7 @@ async function renderParams() {
   state.settings = s;
   state.detectedProgram = null;
 
-  $('params-title').textContent = `參數設置 — ${songDisplayName(song)}`;
+  $('params-title').textContent = `參數設置 Params — ${songDisplayName(song)}`;
 
   $('p-instrument').innerHTML = INSTRUMENTS.map((i) =>
     `<option value="${i.id}" ${i.id === s.instrument ? 'selected' : ''}>${i.name}</option>`).join('');
@@ -728,7 +737,7 @@ async function renderParams() {
   updateInstrumentHint();
 
   renderFileBox();
-  showView('params', { title: '參數設置' });
+  showView('params', { title: bi('參數設置', 'Params') });
 }
 
 /* ---------- 曲目檔案上傳 ---------- */
@@ -743,13 +752,13 @@ function renderFileBox() {
   const pdf = u.pdf, mx = u.musicxml;
   const seed = musicXmlSource(state.songId);
   const pEl = $('file-pdf-state'), mEl = $('file-mx-state');
-  pEl.textContent = pdf ? `${pdf.name}（${fmtSize(pdf.size)}）` : '尚未上傳';
+  pEl.textContent = pdf ? `${pdf.name}（${fmtSize(pdf.size)}）` : '尚未上傳 Not uploaded';
   if (mx) {
     mEl.textContent = `${mx.name}（${fmtSize(mx.size)}）`;
   } else if (seed) {
-    mEl.textContent = `內建 MusicXML（${seed.url.split('/').pop()}）— 已可播放，上傳可覆蓋`;
+    mEl.textContent = `內建 MusicXML（${seed.url.split('/').pop()}）— 已可播放，上傳可覆蓋 Built-in MusicXML — playable; upload to override`;
   } else {
-    mEl.textContent = '尚未上傳';
+    mEl.textContent = '尚未上傳 Not uploaded';
   }
   pEl.classList.toggle('has', !!pdf);
   mEl.classList.toggle('has', !!(mx || seed));
@@ -757,7 +766,7 @@ function renderFileBox() {
   $('btn-del-mx').hidden = !mx;
   // 自訂曲目無官方來源，停用「下載官方 PDF」；已下載過則改為重新下載提示
   $('btn-official-pdf').disabled = !!(state.song && state.song.custom);
-  $('btn-official-pdf').textContent = pdf && pdf.official ? '🔄 重新下載官方 PDF' : '⬇ 下載官方 PDF';
+  $('btn-official-pdf').textContent = pdf && pdf.official ? '🔄 重新下載官方 PDF Re-download Official PDF' : '⬇ 下載官方 PDF Official PDF';
   // 有播放功能的按鈕：已上傳或內建 MusicXML 皆可播放
   const canPlay = !!(mx || seed);
   $('btn-param-play').disabled = !canPlay;
@@ -768,31 +777,31 @@ async function uploadSongFile(songId, kind, file) {
     method: 'POST', body: file,
   });
   if (!r.ok) {
-    let msg = '上傳失敗';
+    let msg = bi('上傳失敗', 'Upload failed');
     try { msg = (await r.json()).error || msg; } catch (e) { /* ignore */ }
     throw new Error(msg);
   }
   await loadUploadStatus();
-  toast('上傳成功 ✅');
+  toast(bi('上傳成功 ✅', 'Uploaded ✅'));
 }
 function updateInstrumentHint() {
   const hint = $('p-instrument-hint');
   const det = state.detectedProgram;
-  hint.textContent = '依譜面指示：若 MusicXML 有指定樂器則採用，否則用教堂管風琴。';
-  if (det && det.name) hint.textContent = `此曲 MusicXML 指定樂器：${det.name}`;
-  else if (det && det.program != null) hint.textContent = `此曲 MusicXML 指定樂器音色（MIDI Program ${det.program}）`;
+  hint.textContent = bi('依譜面指示：若 MusicXML 有指定樂器則採用，否則用教堂管風琴。', 'Follow the score: use the instrument specified in the MusicXML if any; otherwise the church organ.');
+  if (det && det.name) hint.textContent = `此曲 MusicXML 指定樂器：${det.name} Instrument specified in the MusicXML: ${det.name}`;
+  else if (det && det.program != null) hint.textContent = `此曲 MusicXML 指定樂器音色（MIDI Program ${det.program}） Instrument specified in the MusicXML (MIDI Program ${det.program})`;
 }
 async function deleteSongFile(kind) {
   const id = state.songId;
   const r = await fetch(`api/upload?songId=${id}&kind=${kind}`, { method: 'DELETE' });
-  if (!r.ok) { toast('刪除失敗'); return; }
+  if (!r.ok) { toast(bi('刪除失敗', 'Delete failed')); return; }
   await loadUploadStatus();
   renderFileBox();
   if (kind === 'musicxml') {
     state.detectedProgram = null;
-    $('p-instrument-hint').textContent = '依譜面指示：若 MusicXML 有指定樂器則採用，否則用教堂管風琴。';
+    $('p-instrument-hint').textContent = bi('依譜面指示：若 MusicXML 有指定樂器則採用，否則用教堂管風琴。', 'Follow the score: use the instrument specified in the MusicXML if any; otherwise the church organ.');
   }
-  toast('已刪除');
+  toast(bi('已刪除', 'Deleted'));
 }
 $('btn-upload-pdf').addEventListener('click', () => $('file-pdf').click());
 $('btn-upload-mx').addEventListener('click', () => $('file-mx').click());
@@ -800,16 +809,16 @@ $('btn-official-pdf').addEventListener('click', async () => {
   const id = state.songId;
   const btn = $('btn-official-pdf');
   btn.disabled = true;
-  btn.textContent = '⏳ 下載中…';
+  btn.textContent = bi('⏳ 下載中…', '⏳ Downloading…');
   try {
     const r = await fetch(`api/official-pdf?songId=${id}`, { method: 'POST' });
     const j = await r.json().catch(() => ({}));
-    if (!r.ok || !j.ok) { toast('⚠ ' + (j.error || '下載失敗')); return; }
+    if (!r.ok || !j.ok) { toast('⚠ ' + (j.error || bi('下載失敗', 'Download failed'))); return; }
     await loadUploadStatus();
     renderFileBox();
-    toast('已取得官方 PDF ✅ 此曲現在可以預覽');
+    toast(bi('已取得官方 PDF ✅ 此曲現在可以預覽', 'Official PDF obtained ✅ this song can now be previewed'));
   } catch (e) {
-    toast('⚠ ' + (e.message || '下載失敗'));
+    toast('⚠ ' + (e.message || bi('下載失敗', 'Download failed')));
   } finally {
     renderFileBox();
   }
@@ -836,7 +845,7 @@ $('btn-del-mx').addEventListener('click', () => deleteSongFile('musicxml'));
 $('btn-param-save').addEventListener('click', () => {
   state.settings = collectSettings();
   saveSettings(state.songId, state.settings);
-  toast('參數已儲存 ✅');
+  toast(bi('參數已儲存 ✅', 'Settings saved ✅'));
 });
 $('btn-param-play').addEventListener('click', () => {
   state.settings = collectSettings();
@@ -895,7 +904,7 @@ async function openConverter() {
 async function renderConverter() {
   const song = state.song;
   if (!song) { showView('home'); return; }
-  $('converter-title').textContent = `轉譜工具 — ${songDisplayName(song)}`;
+  $('converter-title').textContent = `轉譜工具 Notation Converter — ${songDisplayName(song)}`;
 
   // 原譜參考：優先已上傳的 PDF，其次已下載的 library/pdfs/（按需載入，避免自動嵌入重型 PDF）
   const ref = $('conv-ref');
@@ -905,12 +914,12 @@ async function renderConverter() {
     src = 'library/pdfs/' + state.songId + '.pdf';
   }
   if (!src) {
-    ref.innerHTML = '<p>尚未上傳樂譜 PDF，請先到「參數設置」上傳，或直接輸入簡譜。</p>';
+    ref.innerHTML = '<p>尚未上傳樂譜 PDF，請先到「參數設置」上傳，或直接輸入簡譜。 No score PDF uploaded yet; upload it in “Params” or type the jianpu directly.</p>';
   } else {
-    ref.innerHTML = `<button id="btn-conv-ref" class="btn">📄 顯示原譜 PDF</button>`;
+    ref.innerHTML = `<button id="btn-conv-ref" class="btn">📄 顯示原譜 PDF Show Score PDF</button>`;
     const btn = $('btn-conv-ref');
     btn.onclick = () => {
-      ref.innerHTML = `<iframe src="${esc(src)}" title="原譜參考"></iframe>`;
+      ref.innerHTML = `<iframe src="${esc(src)}" title="原譜參考 Original Score"></iframe>`;
     };
   }
   // OCR 預填需有樂譜 PDF（伺服器端 macOS 環境），無 PDF 時停用
@@ -922,7 +931,7 @@ async function renderConverter() {
   $('conv-staff').hidden = convMode() !== 'staff';
   hideConvError();
   setConvButtons();
-  showView('converter', { title: '轉譜工具' });
+  showView('converter', { title: bi('轉譜工具', 'Notation Converter') });
 }
 
 document.querySelectorAll('input[name="conv-type"]').forEach((r) => {
@@ -936,18 +945,18 @@ $('btn-conv-ocr').addEventListener('click', async () => {
   const btn = $('btn-conv-ocr');
   btn.disabled = true;
   const orig = btn.textContent;
-  btn.textContent = '⏳ OCR 辨識中…（macOS，可能需數秒）';
+  btn.textContent = bi('⏳ OCR 辨識中…（macOS，可能需數秒）', '⏳ Recognizing… (macOS, may take a few seconds)');
   try {
     const r = await fetch(`api/ocr-prefill?songId=${state.songId}`, { method: 'POST' });
     const j = await r.json().catch(() => ({}));
-    if (!r.ok || !j.ok) { toast('⚠ ' + (j.error || 'OCR 失敗')); return; }
+    if (!r.ok || !j.ok) { toast('⚠ ' + (j.error || bi('OCR 失敗', 'OCR failed'))); return; }
     // 從現有輸入讀取拍號（M:），換算每小節四分音符拍數；預設 4/4
     const existing = $('conv-input').value;
     let beatsPerMeasure = 4;
     const tm = existing.match(/^\s*M:\s*(\d+)\s*\/\s*(\d+)/im);
     if (tm) beatsPerMeasure = Math.round((+tm[1]) * 4 / (+tm[2]));
     const notation = ocrTokensToJianpu(j.tokens, beatsPerMeasure);
-    if (!notation) { toast('⚠ OCR 未辨識到音符數字（掃描品質不佳？可改文字輸入）'); return; }
+    if (!notation) { toast(bi('⚠ OCR 未辨識到音符數字（掃描品質不佳？可改文字輸入）', '⚠ OCR found no note digits (poor scan quality? try typing instead)')); return; }
     // 保留既有標頭（# 註解／K:／M:／T:），再加上分好小節的音符行
     const header = existing.split('\n').filter((l) => /^\s*(#|\/\/|K:|M:|T:)/i.test(l.trim())).join('\n');
     const full = (header ? header + '\n' : '') + notation;
@@ -955,9 +964,9 @@ $('btn-conv-ocr').addEventListener('click', async () => {
     const nMeasures = notation.split('|').length - 2;
     $('conv-input').value = full;
     saveConvNotation(state.songId, full);
-    toast(`已預填 ${nNotes} 個音符、分為 ${nMeasures} 個小節，請修正時值與高低音點 ✅`);
+    toast(bi(`已預填 ${nNotes} 個音符、分為 ${nMeasures} 個小節，請修正時值與高低音點 ✅`, `Pre-filled ${nNotes} notes in ${nMeasures} measures — fix durations and octaves ✅`));
   } catch (e) {
-    toast('⚠ OCR 失敗：' + e.message);
+    toast(bi('⚠ OCR 失敗：', '⚠ OCR failed: ') + e.message);
   } finally {
     btn.disabled = false;
     btn.textContent = orig;
@@ -971,15 +980,15 @@ $('btn-conv-sample').addEventListener('click', async () => {
     const t = await r.text();
     $('conv-input').value = t;
     saveConvNotation(state.songId, t);
-    toast('已載入範例，可直接預覽');
+    toast(bi('已載入範例，可直接預覽', 'Sample loaded; ready to preview'));
   } catch (e) {
-    toast('⚠ 無法載入範例');
+    toast(bi('⚠ 無法載入範例', '⚠ Could not load the sample'));
   }
 });
 
 async function doConvPreview() {
   const text = $('conv-input').value;
-  if (!text.trim()) { showConvError('請先輸入簡譜內容。'); return; }
+  if (!text.trim()) { showConvError(bi('請先輸入簡譜內容。', 'Please enter jianpu notation first.')); return; }
   saveConvNotation(state.songId, text);
   $('btn-conv-preview').disabled = true;
   try {
@@ -1000,7 +1009,7 @@ async function doConvPreview() {
     pushView('play');
     renderPlay();
   } catch (e) {
-    showConvError('轉換失敗：' + e.message);
+    showConvError(bi('轉換失敗：', 'Conversion failed: ') + e.message);
   } finally {
     $('btn-conv-preview').disabled = false;
   }
@@ -1015,13 +1024,13 @@ $('btn-conv-save').addEventListener('click', async () => {
       method: 'POST', body: state.convXml,
     });
     const res = await r.json();
-    if (!r.ok || !res.ok) { toast('⚠ ' + (res.error || '儲存失敗')); return; }
+    if (!r.ok || !res.ok) { toast('⚠ ' + (res.error || bi('儲存失敗', 'Save failed'))); return; }
     await loadUploadStatus();
     state.previewXml = null;
     setConvButtons();
-    toast('已儲存為此曲的 MusicXML ✅');
+    toast(bi('已儲存為此曲的 MusicXML ✅', 'Saved as this song’s MusicXML ✅'));
   } catch (e) {
-    toast('⚠ 儲存失敗：' + e.message);
+    toast('⚠ ' + bi('儲存失敗：', 'Save failed: ') + e.message);
   }
 });
 
@@ -1038,23 +1047,23 @@ function renderPlaylist() {
   const items = playlistItems();
   const box = $('playlist-rows');
   box.innerHTML = items.length === 0
-    ? '<p class="song-notes">播放清單是空的。請到「選曲參考曲目」勾選曲目加入。</p>'
+    ? '<p class="song-notes">播放清單是空的。請到「選曲參考曲目」勾選曲目加入。 The playlist is empty — tick songs in “Suggested Repertoire” to add them.</p>'
     : items.map((it, i) => {
       const u = uploadOf(it.id);
       const mx = musicXmlSource(it.id);
       const playable = !!mx;
       const previewable = !!u.pdf;
-      const label = playable ? '▶ 播放' : (previewable ? '📄 看譜' : '✕ 無法播放');
+      const label = playable ? '▶ 播放 Play' : (previewable ? '📄 看譜 View Score' : '✕ 無法播放 Not Playable');
       const title = playable
-        ? (mx.type === 'seed' ? '播放此曲（MusicXML 來自內建資料庫）' : '播放此曲')
-        : (previewable ? '開啟樂譜 PDF（無 MusicXML，看譜演唱）' : '此曲尚未上傳任何檔案');
+        ? (mx.type === 'seed' ? '播放此曲（MusicXML 來自內建資料庫） Play (MusicXML from the built-in library)' : '播放此曲 Play this song')
+        : (previewable ? '開啟樂譜 PDF（無 MusicXML，看譜演唱） Open the score PDF (no MusicXML; sing from the score)' : '此曲尚未上傳任何檔案 No files uploaded for this song yet');
       return `
       <div class="song-row playlist-row" data-i="${i}">
         <span class="song-title">${i + 1}. ${esc(songDisplayName(it.song))}</span>
         <span class="song-statuses">${statusBadges(it.id)}</span>
         <span class="song-actions">
           <button class="btn mini primary" data-act="play" ${(playable || previewable) ? '' : 'disabled'} title="${title}">${label}</button>
-          <button class="btn mini" data-act="remove">✕ 移除</button>
+          <button class="btn mini" data-act="remove">✕ 移除 Remove</button>
         </span>
       </div>`;
     }).join('');
@@ -1067,7 +1076,7 @@ function renderPlaylist() {
       updatePlaylistBar();
     });
   });
-  showView('playlist', { title: '播放清單' });
+  showView('playlist', { title: bi('播放清單', 'Playlist') });
 }
 
 // 進入播放狀態（供單曲播放與播放清單共用；不覆寫 state.sunday）
@@ -1092,7 +1101,7 @@ function playOneFromPlaylist(it) {
   } else if (u.pdf) {
     openPdfOverlay(it.song, it.id);
   } else {
-    toast('此曲尚未上傳 MusicXML 或 PDF，無法播放或看譜');
+    toast(bi('此曲尚未上傳 MusicXML 或 PDF，無法播放或看譜', 'No MusicXML or PDF uploaded for this song — cannot play or view the score'));
   }
 }
 
@@ -1111,7 +1120,7 @@ $('btn-pl-playall').addEventListener('click', () => {
     const u = uploadOf(it.id);
     return !!(u.musicxml || u.pdf || musicXmlSource(it.id));
   });
-  if (!items.length) { toast('播放清單中沒有可播放或可看譜的曲目（需先上傳 MusicXML 或 PDF）'); return; }
+  if (!items.length) { toast(bi('播放清單中沒有可播放或可看譜的曲目（需先上傳 MusicXML 或 PDF）', 'Nothing playable or viewable in the playlist (upload MusicXML or PDF first)')); return; }
   Player.plQueue = items;
   Player.plIdx = 0;
   enterPlayState(items[0], true);
@@ -1173,8 +1182,8 @@ const Player = {
     this.api.error.on((err) => {
       if (this._loadErrorShown) return;
       this._loadErrorShown = true;
-      const msg = (err && (err.message || err.error)) || 'MusicXML 載入失敗（格式可能不受支援）';
-      showPlayError('⚠ MusicXML 載入失敗：' + msg);
+      const msg = (err && (err.message || err.error)) || bi('MusicXML 載入失敗（格式可能不受支援）', 'MusicXML load failed (format may be unsupported)');
+      showPlayError(bi('⚠ MusicXML 載入失敗：', '⚠ MusicXML load failed: ') + msg);
     });
     this.api.playedBeatChanged.on((e) => {
       // alphaTab 傳入目前播放的 beat（某些版本為陣列）
@@ -1185,7 +1194,7 @@ const Player = {
     this.api.playerStateChanged.on((e) => {
       const stateName = e && e.state !== undefined ? e.state : (e || 0);
       const playing = stateName === 1 || stateName === 'Playing';
-      $('btn-play-toggle').textContent = playing ? '⏸ 暫停' : '▶ 播放';
+      $('btn-play-toggle').textContent = playing ? bi('⏸ 暫停', '⏸ Pause') : bi('▶ 播放', '▶ Play');
     });
     this.initialized = true;
   },
@@ -1225,7 +1234,7 @@ const Player = {
       this.api.load(new Uint8Array(new TextEncoder().encode(this.xmlText)));
     } catch (e) {
       this._loadErrorShown = true;
-      showPlayError('⚠ MusicXML 載入失敗：' + (e && e.message ? e.message : e));
+      showPlayError(bi('⚠ MusicXML 載入失敗：', '⚠ MusicXML load failed: ') + (e && e.message ? e.message : e));
     }
   },
 
@@ -1370,7 +1379,7 @@ const Player = {
   },
 
   onFinished() {
-    $('btn-play-toggle').textContent = '▶ 播放';
+    $('btn-play-toggle').textContent = bi('▶ 播放', '▶ Play');
     // 播放清單模式：自動接續下一首
     if (this.plQueue) {
       this.advanceQueue();
@@ -1386,14 +1395,14 @@ const Player = {
       return;
     }
     if (this.settings.returnToSongs) {
-      toast('播放完成，回到選曲參考曲目');
+      toast(bi('播放完成，回到選曲參考曲目', 'Playback finished; returning to the repertoire list'));
       // 回到 songs（保留 stack）
       while (state.stack.length && state.stack[state.stack.length - 1] !== 'songs') state.stack.pop();
       if (state.stack.length) {
-        showView('songs', { title: '選曲參考曲目' });
+        showView('songs', { title: bi('選曲參考曲目', 'Suggested Repertoire') });
       } else {
         state.stack = ['home', 'songs'];
-        showView('songs', { title: '選曲參考曲目' });
+        showView('songs', { title: bi('選曲參考曲目', 'Suggested Repertoire') });
       }
     }
   },
@@ -1407,7 +1416,7 @@ const Player = {
     } else {
       this.plQueue = null;
       this.plIdx = 0;
-      toast('播放清單播放完成 🎉');
+      toast(bi('播放清單播放完成 🎉', 'Playlist finished 🎉'));
     }
   },
 
@@ -1484,7 +1493,7 @@ async function renderPlay() {
   state.playMetaSunday = null;
   state.playMetaYear = null;
   $('play-meta').textContent =
-    `${years ? years + '｜' : ''}${sundayName}｜KEY 調整 ${settings.key} 半音｜速度 ${settings.speed}%｜音量 ${settings.volume}%`;
+    `${years ? years + '｜' : ''}${sundayName}｜KEY 調整 ${settings.key} 半音 Key: ${settings.key} semitone(s)｜速度 ${settings.speed}% Speed: ${settings.speed}%｜音量 ${settings.volume}% Volume: ${settings.volume}%`;
 
   const hasMx = !!state.previewXml || !!musicXmlSource(state.songId);
   // 面板顯示設定
@@ -1515,13 +1524,13 @@ async function renderPlay() {
       $('play-pdf-frame').src = uploadUrl(state.songId, 'pdf');
       $('btn-play-next').hidden = Player.plIdx >= Player.plQueue.length - 1;
       $('play-meta').textContent =
-        `${years ? years + '｜' : ''}${sundayName}｜此曲未上傳 MusicXML，顯示樂譜 PDF 供演唱`;
+        `${years ? years + '｜' : ''}${sundayName}｜${bi('此曲未上傳 MusicXML，顯示樂譜 PDF 供演唱', 'No MusicXML for this song; showing the score PDF for singing')}`;
     } else {
       $('play-pdf').hidden = true;
       $('play-pdf-frame').src = '';
       $('play-nomusic').hidden = false;
       $('play-nomusic').textContent =
-        '此曲目尚未上傳 MusicXML 檔案，無法播放。\n請按「‹ 返回」到「參數設置」頁上傳 MusicXML，\n或使用「🎼 轉譜工具」以簡譜輸入快速產生 MusicXML。';
+        bi('此曲目尚未上傳 MusicXML 檔案，無法播放。\n請按「‹ 返回」到「參數設置」頁上傳 MusicXML，\n或使用「🎼 轉譜工具」以簡譜輸入快速產生 MusicXML。', 'No MusicXML uploaded for this song — it cannot be played.\nPress “‹ Back” and upload MusicXML on the “Params” page,\nor use the “Notation Converter” to generate MusicXML quickly from jianpu input.');
       $('play-nomusic').style.whiteSpace = 'pre-line';
     }
     $('btn-play-toggle').disabled = true;
@@ -1531,7 +1540,7 @@ async function renderPlay() {
   // 歌詞字體
   $('lyrics-root').style.fontSize = settings.lyricsSize + '%';
   syncPopup(settings);
-  showView('play', { title: '播放' });
+  showView('play', { title: bi('播放', 'Play') });
 }
 
 function applyPlaySettings(s, applyInstrument = true) {
@@ -1557,11 +1566,10 @@ $('btn-play-stop').addEventListener('click', () => {
   if (Player.api) Player.api.stop();
 });
 $('btn-play-next').addEventListener('click', () => { Player.advanceQueue(); });
-
 $('btn-play-back').addEventListener('click', () => {
   // 返回（轉譜工具預覽→轉譜工具；播放清單→播放清單；否則回選曲參考曲目）
   if (Player.api) Player.api.stop();
-  $('btn-play-toggle').textContent = '▶ 播放';
+  $('btn-play-toggle').textContent = bi('▶ 播放', '▶ Play');
   Player.plQueue = null;
   state.playlistAuto = false;
   state.stack.pop(); // 移除 'play'
@@ -1603,12 +1611,14 @@ $('pop-vol').addEventListener('input', () => {
 $('pop-key').addEventListener('input', () => {
   $('pop-key-v').textContent = $('pop-key').value;
   updateSetting({ key: +$('pop-key').value });
-  $('play-meta').textContent = $('play-meta').textContent.replace(/KEY 調整 -?\d+ 半音/, `KEY 調整 ${$('pop-key').value} 半音`);
+  $('play-meta').textContent = $('play-meta').textContent
+    .replace(/KEY 調整 -?\d+ 半音[^｜]*/, `KEY 調整 ${$('pop-key').value} 半音 Key: ${$('pop-key').value} semitone(s)`);
 });
 $('pop-speed').addEventListener('input', () => {
   $('pop-speed-v').textContent = $('pop-speed').value + '%';
   updateSetting({ speed: +$('pop-speed').value });
-  $('play-meta').textContent = $('play-meta').textContent.replace(/速度 \d+%/, `速度 ${$('pop-speed').value}%`);
+  $('play-meta').textContent = $('play-meta').textContent
+    .replace(/速度 \d+%[^｜]*/, `速度 ${$('pop-speed').value}% Speed: ${$('pop-speed').value}%`);
 });
 $('pop-instrument').addEventListener('change', () => {
   const v = $('pop-instrument').value;
@@ -1616,7 +1626,7 @@ $('pop-instrument').addEventListener('change', () => {
   saveSettings(state.songId, state.settings);
   if (Player.api && Player.api.score) {
     Player.applyInstrument(Player.currentInstrument());
-    toast('樂器已更新（需重新播放以套用音色）');
+    toast(bi('樂器已更新（需重新播放以套用音色）', 'Instrument updated (restart playback to apply the tone)'));
   }
 });
 
@@ -1672,7 +1682,7 @@ dragPopup();
     await loadData();
     await loadUploadStatus();
   } catch (e) {
-    $('home-cards').innerHTML = '<p style="color:#a33">無法載入音樂庫資料。請以本地伺服器開啟（見 README）。</p>';
+    $('home-cards').innerHTML = '<p style="color:#a33">無法載入音樂庫資料。請以本地伺服器開啟（見 README）。 Could not load the music library — please open it through the local server (see README).</p>';
     console.error(e);
     return;
   }
@@ -1680,7 +1690,7 @@ dragPopup();
   state.themePref = loadThemePref();
   applySiteTheme();
   renderHome();
-  showView('home', { title: '主日彌撒歌曲播放程式' });
+  showView('home', { title: bi('主日彌撒歌曲播放程式', 'Sunday Mass Music Player') });
   $('board-submit').addEventListener('click', submitMessage);
   $('board-content').addEventListener('keydown', (e) => {
     if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); submitMessage(); }

@@ -115,11 +115,11 @@ def _song_pdf_path(song_id):
 def _ocr_check():
     """OCR 預填的前置檢查：需 macOS + sips + swift。回傳錯誤訊息或 None。"""
     if sys.platform != "darwin":
-        return "OCR 預填僅支援 macOS（需要 sips 與 swift）"
+        return "OCR 預填僅支援 macOS（需要 sips 與 swift） OCR pre-fill requires macOS (sips and swift)"
     if shutil.which("sips") is None:
-        return "找不到 sips（macOS 內建工具）"
+        return "找不到 sips（macOS 內建工具） sips not found (a built-in macOS tool)"
     if shutil.which("swift") is None:
-        return "找不到 swift，請安裝 Xcode Command Line Tools（xcode-select --install）"
+        return "找不到 swift，請安裝 Xcode Command Line Tools（xcode-select --install） swift not found — install Xcode Command Line Tools (xcode-select --install)"
     return None
 
 
@@ -254,12 +254,12 @@ class Handler(http.server.SimpleHTTPRequestHandler):
         if parsed.path == "/api/jianpu-convert":
             length = self._content_length()
             if length <= 0 or length > 512 * 1024:
-                self._json({"ok": False, "error": "內容為空或過大（上限 512KB）"}, 400)
+                self._json({"ok": False, "error": "內容為空或過大（上限 512KB） Empty or too large (512KB max)"}, 400)
                 return
             try:
                 payload = json.loads(self.rfile.read(length).decode("utf-8"))
             except Exception:
-                self._json({"ok": False, "error": "JSON 解析失敗"}, 400)
+                self._json({"ok": False, "error": "JSON 解析失敗 JSON parse failed"}, 400)
                 return
             try:
                 result = jianpu_to_musicxml.convert(payload.get("text") or "")
@@ -275,11 +275,11 @@ class Handler(http.server.SimpleHTTPRequestHandler):
             song_id = (q.get("songId") or [""])[0]
             song_dir = self._song_dir(song_id)
             if not song_dir:
-                self._json({"ok": False, "error": "參數錯誤"}, 400)
+                self._json({"ok": False, "error": "參數錯誤 Invalid parameters"}, 400)
                 return
             url = _song_pdf_url(song_id)
             if not url:
-                self._json({"ok": False, "error": "查無此曲的官方 PDF 來源"}, 404)
+                self._json({"ok": False, "error": "查無此曲的官方 PDF 來源 No official PDF source found for this song"}, 404)
                 return
             # 優先使用本機快取（library/pdfs/<id>.pdf），缺檔時從官方網站下載
             cached = os.path.join(PDF_DIR, f"{song_id}.pdf")
@@ -287,7 +287,7 @@ class Handler(http.server.SimpleHTTPRequestHandler):
             if not (os.path.isfile(src) and os.path.getsize(src) > 500):
                 os.makedirs(PDF_DIR, exist_ok=True)
                 if not pdf_utils.fetch_pdf(url, cached):
-                    self._json({"ok": False, "error": "官方 PDF 下載失敗（可能網路不通或來源已失效）"}, 502)
+                    self._json({"ok": False, "error": "官方 PDF 下載失敗（可能網路不通或來源已失效） Official PDF download failed (network down or source unavailable)"}, 502)
                     return
             with open(src, "rb") as f:
                 data = f.read()
@@ -303,27 +303,27 @@ class Handler(http.server.SimpleHTTPRequestHandler):
         if parsed.path == "/api/messages":
             length = self._content_length()
             if length <= 0 or length > 64 * 1024:
-                self._json({"ok": False, "error": "內容為空或過大（上限 64KB）"}, 400)
+                self._json({"ok": False, "error": "內容為空或過大（上限 64KB） Empty or too large (64KB max)"}, 400)
                 return
             try:
                 payload = json.loads(self.rfile.read(length).decode("utf-8"))
             except Exception:
-                self._json({"ok": False, "error": "JSON 解析失敗"}, 400)
+                self._json({"ok": False, "error": "JSON 解析失敗 JSON parse failed"}, 400)
                 return
             content = (payload.get("content") or "").strip()
             category = (payload.get("category") or "").strip()
             name = (payload.get("name") or "").strip()
             if not content:
-                self._json({"ok": False, "error": "請填寫留言內容"}, 400)
+                self._json({"ok": False, "error": "請填寫留言內容 Please enter a message"}, 400)
                 return
             if len(content) > 2000:
-                self._json({"ok": False, "error": "留言內容過長（上限 2000 字）"}, 400)
+                self._json({"ok": False, "error": "留言內容過長（上限 2000 字） Message too long (2000 characters max)"}, 400)
                 return
             if category not in MSG_CATS:
-                self._json({"ok": False, "error": "留言類別不正確"}, 400)
+                self._json({"ok": False, "error": "留言類別不正確 Invalid message category"}, 400)
                 return
             if len(name) > 30:
-                self._json({"ok": False, "error": "暱稱過長（上限 30 字）"}, 400)
+                self._json({"ok": False, "error": "暱稱過長（上限 30 字） Nickname too long (30 characters max)"}, 400)
                 return
             msgs = _load_messages()
             mid = hashlib.sha1(f"{time.time()}|{content}".encode()).hexdigest()[:12]
@@ -337,7 +337,7 @@ class Handler(http.server.SimpleHTTPRequestHandler):
             song_id = (q.get("songId") or [""])[0]
             song_dir = self._song_dir(song_id)
             if not song_dir:
-                self._json({"ok": False, "error": "參數錯誤"}, 400)
+                self._json({"ok": False, "error": "參數錯誤 Invalid parameters"}, 400)
                 return
             check = _ocr_check()
             if check:
@@ -345,11 +345,11 @@ class Handler(http.server.SimpleHTTPRequestHandler):
                 return
             src = _song_pdf_path(song_id)
             if not src:
-                self._json({"ok": False, "error": "此曲沒有可用的樂譜 PDF（請先上傳或下載官方 PDF）"}, 404)
+                self._json({"ok": False, "error": "此曲沒有可用的樂譜 PDF（請先上傳或下載官方 PDF） No usable score PDF for this song (upload one or download the official PDF)"}, 404)
                 return
             tokens = _ocr_first_page(src)
             if tokens is None:
-                self._json({"ok": False, "error": "OCR 失敗（第一頁無法辨識或 swift 執行失敗）"}, 500)
+                self._json({"ok": False, "error": "OCR 失敗（第一頁無法辨識或 swift 執行失敗） OCR failed (first page unreadable or swift failed)"}, 500)
                 return
             self._json({"ok": True, "tokens": tokens})
             return
@@ -362,22 +362,22 @@ class Handler(http.server.SimpleHTTPRequestHandler):
         name = (q.get("name") or [""])[0]
         song_dir = self._song_dir(song_id)
         if not song_dir or kind not in KINDS:
-            self._json({"ok": False, "error": "參數錯誤"}, 400)
+            self._json({"ok": False, "error": "參數錯誤 Invalid parameters"}, 400)
             return
         length = self._content_length()
         if length <= 0 or length > MAX_UPLOAD:
-            self._json({"ok": False, "error": "Content-Length 缺失、無效或檔案過大（上限 50MB）"}, 400)
+            self._json({"ok": False, "error": "Content-Length 缺失、無效或檔案過大（上限 50MB） Missing, invalid, or too-large Content-Length (50MB max)"}, 400)
             return
         data = self.rfile.read(length)
         # 上傳內容格式驗證：PDF 需以 %PDF 開頭，MusicXML 需以 < 開頭（避免任意檔案冒充）
         if kind == "pdf":
             if len(data) < 4 or data[:4] != b"%PDF":
-                self._json({"ok": False, "error": "檔案不是有效的 PDF（內容應以 %PDF 開頭）"}, 400)
+                self._json({"ok": False, "error": "檔案不是有效的 PDF（內容應以 %PDF 開頭） Not a valid PDF (content must start with %PDF)"}, 400)
                 return
         else:
             stripped = data.lstrip()
             if not stripped[:1] == b"<":
-                self._json({"ok": False, "error": "檔案不是有效的 MusicXML（內容應以 < 開頭）"}, 400)
+                self._json({"ok": False, "error": "檔案不是有效的 MusicXML（內容應以 < 開頭） Not a valid MusicXML (content must start with <)"}, 400)
                 return
         os.makedirs(song_dir, exist_ok=True)
         fname = KINDS[kind]
@@ -398,7 +398,7 @@ class Handler(http.server.SimpleHTTPRequestHandler):
             msgs = _load_messages()
             remain = [m for m in msgs if m.get("id") != mid]
             if len(remain) == len(msgs):
-                self._json({"ok": False, "error": "找不到該留言"}, 404)
+                self._json({"ok": False, "error": "找不到該留言 Message not found"}, 404)
                 return
             _save_messages(remain)
             self._json({"ok": True})
@@ -411,7 +411,7 @@ class Handler(http.server.SimpleHTTPRequestHandler):
         kind = (q.get("kind") or [""])[0]
         song_dir = self._song_dir(song_id)
         if not song_dir or kind not in KINDS:
-            self._json({"ok": False, "error": "參數錯誤"}, 400)
+            self._json({"ok": False, "error": "參數錯誤 Invalid parameters"}, 400)
             return
         fp = os.path.join(song_dir, KINDS[kind])
         if os.path.isfile(fp):
