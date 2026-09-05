@@ -120,7 +120,7 @@ function showView(name, opts = {}) {
 }
 function pushView(name) { state.stack.push(name); }
 function goBack() {
-  const prev = state.stack.pop();
+  state.stack.pop();
   if (state.stack.length === 0) { showView('home'); $('topbar-title').textContent = bi('主日彌撒歌曲播放程式', 'Sunday Mass Music Player'); return; }
   const to = state.stack[state.stack.length - 1];
   switch (to) {
@@ -138,7 +138,9 @@ $('btn-back').addEventListener('click', goBack);
 /* =====================================================================
  * 主題偏好（全站禮儀年配色：root data-cycle 驅動）
  * ===================================================================== */
-const APP_VERSION = 'v1.0.2';
+// 版本號單一來源為 index.html <head> 的 inline 常數（window.APP_VERSION），
+// 供標題列徽章與 CSS/JS cache-busting（?v=）共用——改版只需改 index.html 一處。
+const APP_VERSION = window.APP_VERSION || '';
 const THEME_KEY = 'massmusic.theme';
 function loadThemePref() {
   const v = localStorage.getItem(THEME_KEY);
@@ -407,6 +409,7 @@ function renderSundayGrid(list) {
 const RENAMES_KEY = 'massmusic.renames';
 const DELETED_KEY = 'massmusic.deleted';
 const CUSTOMS_KEY = 'massmusic.customs'; // sundayKey -> [{id, after}]（自訂空白曲目，曲名用 renames 機制）
+const PLAYLIST_KEY = 'massmusic.playlist'; // 播放清單 [{id, year, sundayName}]（boot 時還原勾選）
 function randomHex12() {
   const a = new Uint8Array(6);
   crypto.getRandomValues(a);
@@ -454,6 +457,48 @@ function updatePlaylistBar() {
   const n = Object.keys(state.playlistSel).length;
   $('playlist-bar').hidden = n === 0;
   $('playlist-count').textContent = `播放清單（${n} 首） Playlist (${n} songs)`;
+  savePlaylist(); // 勾選／移除／清空／刪除都以這個單一入口觸發持久化
+}
+
+/* ---------- 播放清單持久化（localStorage，重新整理不遺失） ---------- */
+// 只存 {id, year, sundayName}：曲目本體每次由資料庫重新解析，避免存到過期快照
+function savePlaylist() {
+  const list = Object.values(state.playlistSel).map((it) => ({
+    id: it.id, year: it.year, sundayName: it.sundayName,
+  }));
+  try { localStorage.setItem(PLAYLIST_KEY, JSON.stringify(list)); } catch (e) { /* ignore */ }
+}
+
+// boot 時還原：官方曲目依 id 從 library 找回 song；自訂曲目從 massmusic.customs 找回
+function loadPlaylist() {
+  let saved = [];
+  try { saved = JSON.parse(localStorage.getItem(PLAYLIST_KEY)) || []; } catch (e) { saved = []; }
+  if (!Array.isArray(saved) || !saved.length) return;
+  // id -> song（官方曲目；同一 pdf 出現多次只記第一次）
+  const songById = {};
+  for (const y of ['甲年', '乙年', '丙年']) {
+    const year = state.lib && state.lib[y];
+    if (!year) continue;
+    for (const s of year.sundays) {
+      for (const song of s.songs) {
+        const id = state.pdfToId[song.pdf];
+        if (id && !songById[id]) songById[id] = song;
+      }
+    }
+  }
+  const customs = loadCustoms();
+  for (const it of saved) {
+    let song = songById[it.id];
+    if (!song) {
+      // 自訂空白曲目（id 為隨機 hex，不在 library 內）
+      for (const list of Object.values(customs)) {
+        const c = (list || []).find((x) => x.id === it.id);
+        if (c) { song = { id: c.id, title: '', pdf: '', custom: true }; break; }
+      }
+    }
+    if (!song) continue; // 已不存在（資料重建或自訂曲目被清除）→ 略過
+    state.playlistSel[it.id] = { song, id: it.id, year: it.year, sundayName: it.sundayName };
+  }
 }
 
 async function renderSongs() {
@@ -630,8 +675,32 @@ $('confirm-no').addEventListener('click', closeConfirm);
 $('confirm-overlay').addEventListener('click', (e) => {
   if (e.target === $('confirm-overlay')) closeConfirm();
 });
+/* =====================================================================
+ * 鍵盤快捷（Keyboard Shortcuts）
+ *   Esc：從最上層開始關閉——確認框 → PDF 預覽遮罩 → 浮動控制面板
+ *   空白鍵：播放頁播放／暫停（輸入框、按鈕聚焦時不攔截，保留原生無障礙操作）
+ * ===================================================================== */
+function isTypingOrButton(e) {
+  const t = e.target;
+  if (!t) return false;
+  const tag = t.tagName;
+  return tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT'
+    || t.isContentEditable || tag === 'BUTTON';
+}
 document.addEventListener('keydown', (e) => {
-  if (e.key === 'Escape' && !$('confirm-overlay').hidden) closeConfirm();
+  if (e.key === 'Escape') {
+    if (!$('confirm-overlay').hidden) { closeConfirm(); return; }
+    if (!$('pdf-overlay').hidden) { closePdfOverlay(); return; }
+    if (!$('popup').hidden) { closePopup(); return; }
+  }
+  if (e.code === 'Space' && !isTypingOrButton(e)) {
+    const playView = $('view-play');
+    if (!playView.hidden && !$('btn-play-toggle').disabled && Player.api) {
+      e.preventDefault(); // 避免空白鍵觸發聚焦元素的預設行為
+      applyPlaySettings(state.settings || loadSettings(state.songId));
+      Player.api.playPause();
+    }
+  }
 });
 
 function startRename(row, song) {
@@ -1212,9 +1281,16 @@ const Player = {
     try {
       const track = this.api && this.api.score && this.api.score.tracks[0];
       if (!track) return;
-      track.playbackInfo.program = program;
-      if (track.playbackInfo.primaryChannel) track.playbackInfo.primaryChannel.program = program;
-      if (track.playbackInfo.secondaryChannel) track.playbackInfo.secondaryChannel.program = program;
+      const pi = track.playbackInfo;
+      if (!pi || typeof pi !== 'object') return;
+      // alphaTab 1.8.4 的模型：program 是 playbackInfo 的「音色」欄位（播放器直接讀它），
+      // 而 primary/secondaryChannel 只是 MIDI 頻道編號（number）——把 channel 當物件設
+      // .program 會在 strict mode 拋「Cannot create property 'program' on number」並中斷
+      // loadMidiForScore()（轉譜 MusicXML 產生的譜一定踩到）。只在 channel 真的是物件時
+      // 才同步 program（相容其他模型），number 時略過即可。
+      pi.program = program;
+      if (pi.primaryChannel && typeof pi.primaryChannel === 'object') pi.primaryChannel.program = program;
+      if (pi.secondaryChannel && typeof pi.secondaryChannel === 'object') pi.secondaryChannel.program = program;
       this.api.loadMidiForScore();
     } catch (e) { console.warn('instrument apply failed', e); }
   },
@@ -1449,7 +1525,6 @@ const Player = {
   },
 };
 
-window.__Player = Player; // debug hook
 function lyricOf(beat) {
   const l = beat.lyrics;
   if (!l || !l.length) return '';
@@ -1689,6 +1764,7 @@ dragPopup();
   $('topbar-ver').textContent = APP_VERSION;
   state.themePref = loadThemePref();
   applySiteTheme();
+  loadPlaylist(); // 還原播放清單（需 library / uploads 已載入）
   renderHome();
   showView('home', { title: bi('主日彌撒歌曲播放程式', 'Sunday Mass Music Player') });
   $('board-submit').addEventListener('click', submitMessage);

@@ -61,7 +61,9 @@ def split_tds(row: str) -> list:
     return tds
 
 
-def parse_page(url: str) -> list:
+def parse_page(url: str):
+    """抓取並解析單一年度頁面，回傳 (sundays, 原始 HTML)。
+    原始 HTML 由 main() 存到 data/raw/ 供除錯與比對。"""
     html = fetch(url)
     sundays = []
     # the page is one big sequence of section tables; parse all in order
@@ -113,7 +115,7 @@ def parse_page(url: str) -> list:
             uniq.append(s)
         songs = uniq
         sundays.append({"name": name, "notes": notes, "songs": songs})
-    return sundays
+    return sundays, html
 
 
 def main() -> None:
@@ -123,7 +125,7 @@ def main() -> None:
     all_by_pdf = {}  # pdf url -> {title, pdf, years:[...]}
     for year, url in PAGES.items():
         print(f"parsing {year} ...")
-        sundays = parse_page(url)
+        sundays, html = parse_page(url)
         for s in sundays:
             for song in s["songs"]:
                 key = song["pdf"]
@@ -136,8 +138,10 @@ def main() -> None:
                 if year not in all_by_pdf[key]["years"]:
                     all_by_pdf[key]["years"].append(year)
         library[year] = {"sundays": sundays}
-        with open(os.path.join(RAW_DIR, f"{year}.html"), "w", encoding="utf-8") as f:
-            f.write(open(os.path.join(RAW_DIR, f"{year}.html"), "w") and "")
+        # 原始 HTML 存 data/raw/（供除錯與比對；data/raw 不進版控）
+        raw_path = os.path.join(RAW_DIR, f"{year}.html")
+        with open(raw_path, "w", encoding="utf-8") as f:
+            f.write(html)
     # all-songs view
     library["所有主日彌撒曲目"] = {
         "sundays": [

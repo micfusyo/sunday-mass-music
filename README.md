@@ -50,7 +50,14 @@ python3 serve.py 8000     # Windows 請用：python serve.py 8000
 | 播放頁 | alphaTab 播放＋五線譜／簡譜／歌詞三面板、播放高亮、自動捲動、浮動控制面板 |
 
 - 曲名修改、刪除／還原曲目、自訂空白曲目以 `localStorage` 按主日持久化
-- 播放清單、每曲參數也各自持久化（重新整理不遺失）
+- 播放清單（`massmusic.playlist`）、每曲參數也各自以 localStorage 持久化（重新整理不遺失）
+
+## 鍵盤快捷鍵（Keyboard Shortcuts）
+
+| 按鍵 | 功能 |
+| --- | --- |
+| `空白鍵` Space | 播放頁播放／暫停（等同 ▶ 播放按鈕）。游標在輸入框／按鈕上時**不**攔截，避免打字與無障礙鍵盤操作被佔用 |
+| `Esc` | 從最上層依序關閉：確認對話框 → PDF 樂譜遮罩 → 🎚 浮動控制面板（收合回小按鈕） |
 
 ## 上傳 API（serve.py）
 
@@ -178,6 +185,16 @@ python3 tests/test_jianpu.py
 曲目資料與樂譜 PDF 之著作權屬原作者／台灣主教團禮儀及聖樂委員會聖樂組，僅供教會禮儀與個人學習用途，請勿用於商業販售或公開散布。alphaTab（MPL 2.0）與 sonivox.sf2 音源屬各自作者。
 
 ## 版本紀錄
+
+### v1.0.3（2026-09-06）
+
+2026/9/5 全專案複審後的修正與改進（複審細節見 `plan.md`「六、專案複審建議」）：
+
+- **播放清單持久化**：跨重整保留勾選（`localStorage` key `massmusic.playlist`，勾選／移除／清空即時寫回）。
+- **伺服器（serve.py）**：停用目錄列表（目錄請求回 404）、留言 `messages.json` 原子寫入＋並發鎖、OCR 暫存 PNG 改唯一暫檔避免碰撞、官方 PDF 以 id→url 對照表 O(1) 查詢並改串流傳送。
+- **播放與轉譜**：修復 `applyInstrument` 音色套用（alphaTab 的 channel 為數字時不再誤設 `.program`，轉譜 MusicXML 也能選樂器）；播放頁新增鍵盤快捷鍵（空白鍵播放／暫停、Esc 依序關閉確認框→PDF 遮罩→浮動面板）。
+- **前端清理**：移除 `window.__Player` 除錯掛鉤與未用變數；CSS／JS cache-busting 改由 `window.APP_VERSION` 自動帶入（改版只改 index.html 一行）；加入 inline data-URI favicon，消除 `/favicon.ico` 404 噪音。
+- **工具與測試**：修正 `parse_library.py` 重新爬取寫空 HTML 的 bug、`daemonize.py` 背景日誌未寫入問題；新增 `tests/test_serve.py`（7 組端點測試：格式驗證、留言 CRUD 與並發、路徑穿越防護、目錄列表停用、OCR 暫檔唯一性）。
 
 ### v1.0.2（2026-08-17）
 

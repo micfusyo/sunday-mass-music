@@ -4,7 +4,14 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>主日彌撒歌曲播放程式 Sunday Mass Music Player</title>
-<link rel="stylesheet" href="css/styles.css?v=2">
+<!-- inline favicon（data-URI SVG 🎵）：避免瀏覽器自動請求 /favicon.ico 產生 404 -->
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E%F0%9F%8E%B5%3C/text%3E%3C/svg%3E">
+<script>
+  // 版本單一來源（window.APP_VERSION）：標題列徽章與 CSS/JS cache-busting 共用，
+  // 改版時只需更新這裡；js/app.js 在 boot 時讀取同一個常數。
+  window.APP_VERSION = 'v1.0.3';
+  document.write('<link rel="stylesheet" href="css/styles.css?v=' + window.APP_VERSION + '">');
+</script>
 </head>
 <body>
 <div id="app">
@@ -314,6 +321,9 @@
 
 <script src="vendor/alphaTab.min.js"></script>
 <script src="js/utils.js"></script>
-<script src="js/app.js?v=2"></script>
+<script>
+  // app.js 以 window.APP_VERSION 帶 cache-busting（與 CSS 同一常數來源）
+  document.write('<script src="js/app.js?v=' + window.APP_VERSION + '"><\/script>');
+</script>
 </body>
 </html>

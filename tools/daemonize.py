@@ -37,6 +37,9 @@ if pid2 > 0:
 
 # grandchild: fully detached
 os.chdir(ROOT)
-sys.stdout = open(LOG, "w")
-sys.stderr = open(LOG, "a")
+# 把 fd 1/2 重導到 log 檔（dup2 在 exec 後仍有效；只改 sys.stdout/err 會在 exec 時丟失）
+log = os.open(LOG, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o644)
+os.dup2(log, 1)
+os.dup2(log, 2)
+os.close(log)
 os.execv("/usr/bin/env", ["/usr/bin/env", "python3", "serve.py", str(PORT)])

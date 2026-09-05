@@ -1,6 +1,6 @@
 # 主日彌撒歌曲播放程式 — 專案規格與進度
 
-> 最後更新：2026-08-14
+> 最後更新：2026-09-05（第二次複審）
 
 ## 一、專案簡介
 
@@ -145,18 +145,82 @@ python3 serve.py [port]   # 預設 8000，瀏覽 http://127.0.0.1:8000/
 - [x] **localStorage 無清理機制**（✅ 已修復 2026/8/15）：主頁新增「🧹 清除所有本機資料」按鈕（自製確認框），清除全部 `massmusic.*` keys（改名／刪除／自訂／參數／轉譜暫存／面板位置）並重繪；實測清除後 localStorage 為空
 - [x] **前端無自動測試**（✅ 已修復 2026/8/15）：抽出純函式至 `js/utils.js`（UMD：瀏覽器 `window.MusicUtils`／Node `module.exports`），app.js 改用；新增 `tests/logic.test.js`（`node tests/logic.test.js`，零依賴），涵蓋 esc／fifthsToPc／degreeOf 升降記號、八度、各調案例（C/D/F 大調＋MusicXML 拼法）
 
-## 六、重要路徑速查
+## 六、🔍 專案複審建議（2026/9/5 第二次審查）
+
+第二次完整審查（serve.py / js/app.js 1699 行 / index.html / css/styles.css / js/utils.js / tools/ 九支腳本 / 資料結構 / 測試）。
+確認事項：node＋python 測試全過；資料統計核對無誤（519 首、甲 65／乙 65／丙 68 主日、甲 1797／乙 1696／丙 1580 條）；
+實測伺服器：`/tools/` 回傳目錄列表、`/favicon.ico` 404、`/api/uploads` 正常。依優先度排序如下：
+
+### 🔴 高優先（正確性／文件與行為不符）
+
+- [x] **tools/parse_library.py 儲存原始 HTML 的邏輯有 bug**（✅ 已修復 2026/9/5）：原 `f.write(open(...,"w") and "")` 把檔案開啟兩次並寫入空字串。`parse_page` 改為回傳 `(sundays, html)`，main() 直接 `f.write(html)` 寫入；已以 stub fetch 單元驗證寫檔內容正確，並真實抓取官網驗證 `data/raw/*.html` 全部非空（甲 397,987／乙 377,320／丙 384,678 bytes，解析出 519 首唯一曲目與現有資料一致）。
+- [x] **播放清單未持久化，與 README 不符**（✅ 已實作 2026/9/5）：新增 `massmusic.playlist`（localStorage）存／載——`updatePlaylistBar()` 作為單一入口在勾選／移除／清空／刪除時儲存 `[{id, year, sundayName}]`；`loadPlaylist()` 於 boot 時依 id 從 library 找回官方曲目、從 `massmusic.customs` 找回自訂曲目還原勾選，無法解析的舊項目自動略過；README 說明同步補上 key。
+
+### 🟡 中優先（穩定性／體驗）
+
+- [x] **伺服器開放目錄列表**（✅ 已修復 2026/9/5）：覆寫 `Handler.list_directory()`，無 index.html 的目錄請求一律回 404。實測 `/` 200（index.html 正常）／`/tools/`、`/library/`、`/data/`、`/css/` 全 404，`/uploads/` 仍由既有 handler 回 400。
+- [x] **messages.json 寫入非原子＋並發可能遺失更新**（✅ 已修復 2026/9/5）：`_save_messages` 改為 `tempfile.mkstemp` 寫同目錄暫檔＋flush/fsync＋`os.replace` 原子替換（失敗自動清暫檔）；新增 module 級 `_MSG_LOCK = threading.Lock()`，POST／DELETE 的 read-modify-write 段落以 `with _MSG_LOCK` 保護。實測：20 筆並發 POST（-P10）全部入庫無遺失、檔案隨時為有效 JSON、無殘留 .tmp；DELETE 逐筆刪除後回歸 `[]`。
+- [x] **OCR 暫存 PNG 檔名碰撞**（✅ 已修復 2026/9/5）：`_ocr_first_page` 改用 `tempfile.NamedTemporaryFile(suffix=".png", delete=False)` 產生每次唯一的暫存檔名（不再用 `os.getpid()`），finally 仍會清除。tests/test_serve.py 新增 `test_ocr_temp_png_unique`（stub render／swift，8 執行緒並發）：8 次呼叫 8 個相異檔名、全部成功、不留殘檔；並驗證舊版實作並發只產生 1 個檔名（此測試確實能抓出舊 bug）。
+- [x] **`_song_pdf_url` 每次請求全量掃描 library.json**（✅ 已修復 2026/9/5）：`_load_library` 載入／重載時一併建立 `id（sha1[:12]）→ pdf url` 對照表（存於 `_LIB_CACHE["pdf_urls"]`，519 筆），`_song_pdf_url` 改為 O(1) 查詢＋套用 `PDF_URL_OVERRIDES`。驗證：對照表大小 519＝index 唯一曲目數、抽樣 22 首（含覆寫曲目 d752c524716c）與舊全量掃描結果全部一致、查無來源回 None。
+- [x] **/api/official-pdf 整檔讀入記憶體**（✅ 已修復 2026/9/5）：改為 `shutil.copyfileobj` 串流複製快取檔到上傳目錄，meta 的 size 改用 `os.path.getsize`（不再整檔讀入記憶體）；tests/test_serve.py 的 official-pdf 404／502／成功三路徑全過。
+
+### 🟢 低優先（維護／整潔／體驗）
+
+- [x] **移除 `window.__Player = Player` 除錯掛鉤**（✅ 已實作 2026/9/5）：已刪除，程式內無其他引用。
+- [x] **`goBack()` 的 `const prev` 未使用**（✅ 已實作 2026/9/5）：已移除該未用變數；app.js 已 1730 行單體檔，拆模組（播放器／導覽／轉譜／主頁分檔）仍為長期選項，暫不處理。
+- [x] **cache-busting `?v=2` 寫死在 index.html**（✅ 已實作 2026/9/5）：版本改為單一來源——`window.APP_VERSION` 由 index.html `<head>` 的 inline 常數定義，CSS `<link>` 與 `js/app.js` 都以 `document.write` 帶上 `?v=<APP_VERSION>`（utils.js 維持不帶參數）；app.js 的 `APP_VERSION` 改為讀取 `window.APP_VERSION`（不再自己定義）。實測：樣式表與 app.js 請求皆為 `?v=v1.0.2`、徽章正常、首頁正常渲染、無 console 錯誤。
+- [x] **缺少伺服器端點自動化測試**（✅ 已實作 2026/9/5）：新增 `tests/test_serve.py`（in-process：`python3 tests/test_serve.py`，零依賴）——以 ThreadingHTTPServer 隨機埠啟動 serve.Handler，UPLOAD_DIR／PDF_DIR／MESSAGES_FILE 全指向 tempfile 暫存（不動真實資料）。測試：目錄列表已停用、上傳格式驗證＋上傳/下載/刪除、路徑穿越防護（含 %2F）、官方 PDF（404／502／成功）、留言 CRUD（驗證＋新的在前＋刪除）、並發安全（8 執行緒 × 5 筆 POST 全入庫、檔案仍為有效 JSON）；其後再加 OCR 暫存檔名並發測試，現共 7 組全過。
+- [x] **`/favicon.ico` 回 404**（✅ 已修復 2026/9/5）：index.html `<head>` 加 inline data-URI favicon（SVG 🎵，`<link rel="icon">`），瀏覽器不再自動請求 /favicon.ico。實測：全新載入頁面的 resource timing 中 favicon 請求數為 0（其餘 8 個 css/js/data/api 資源正常）、console 無錯誤。
+- [x] **播放頁無鍵盤快捷**（✅ 已實作 2026/9/5）：統一鍵盤 handler——**空白鍵**＝播放頁播放／暫停（輸入框／select／按鈕聚焦時不攔截，保留原生操作）；**Esc**＝依序關閉確認框 → PDF 預覽遮罩 → 浮動控制面板（收合為 mini）。瀏覽器實測：轉譜預覽進播放頁按空白 ▶→⏸→▶ 正常切換、輸入框聚焦時空白不觸發、Esc 關閉 PDF 遮罩（含 body overflow 還原）／控制面板／確認框全過、mini 可再開；console 無錯誤（當時的 applyInstrument warning 已另行修復，見下條）。
+
+- [x] **applyInstrument 對 alphaTab 1.8.4 設錯欄位**（✅ 已修復 2026/9/5）：轉譜產生的 MusicXML 讓 alphaTab 把 `playbackInfo.primary/secondaryChannel` 解成 MIDI 頻道**數字**（0／1）而非物件；原程式在 channel 上設 `.program` 於 strict mode 拋「Cannot create property 'program' on number」並中斷在 `loadMidiForScore()` 之前（樂器音色靜默不生效）。修正：`program` 只寫到 `playbackInfo.program`（alphaTab 播放器實際讀取的欄位），channel 為物件時才同步（相容其他模型）。實測：warning 消失、空白鍵播放正常、`pi.program` 由 18→19 且 `loadMidiForScore()` 不再拋錯。
+
+（本次審查順手修正本文件過時資訊：標題日期、路徑速查的行數／份數，見下一節。）
+
+## v1.0.3 待辦（2026/9/5 複審彙整）
+
+第二次複審（見上方「六、專案複審建議」）共 14 個條目**已全數處理完畢**，測試時發現的 daemonize log 小問題、README 鍵盤快捷鍵小節也已處理；剩餘為一項長期選項（拆模組）與一項可選事項。彙整如下供下次改版（v1.0.3）規劃：
+
+### ✅ 本次複審已修項目（14 項）
+
+| 項目 | 檔案 | 類型 |
+| --- | --- | --- |
+| parse_library.py 原始 HTML 存檔 bug（寫空字串） | tools/parse_library.py | 修正 |
+| 播放清單未持久化（與 README 宣稱不符） | js/app.js | 功能 |
+| 伺服器開放目錄列表 | serve.py | 修正 |
+| messages.json 原子寫入＋threading 鎖防並發覆蓋 | serve.py | 修正 |
+| OCR 暫存 PNG 檔名碰撞（os.getpid → NamedTemporaryFile） | serve.py | 修正 |
+| _song_pdf_url 全量掃描 → id→url 對照表 O(1) | serve.py | 優化 |
+| /api/official-pdf 整檔讀入 → copyfileobj 串流 | serve.py | 優化 |
+| 移除 window.__Player 除錯掛鉤 | js/app.js | 清理 |
+| goBack() 未使用變數移除 | js/app.js | 清理 |
+| cache-busting ?v=2 → window.APP_VERSION 自動帶入 | index.html＋js/app.js | 優化 |
+| 新增 tests/test_serve.py（現共 7 組端點測試） | tests/test_serve.py | 測試 |
+| 播放頁鍵盤快捷（空白鍵播放／Esc 關閉） | js/app.js | 功能 |
+| applyInstrument：alphaTab 1.8.4 channel 為 number、勿設 .program | js/app.js | 修正 |
+| favicon 404：inline data-URI SVG favicon | index.html | 修正 |
+
+### 🔲 仍開放（可排進 v1.0.3）
+
+- [x] **tools/daemonize.py log 重導未生效**（✅ 已修復 2026/9/5）：以 `os.open`＋`os.dup2(log, 1)`／`os.dup2(log, 2)` 取代 `sys.stdout/sys.stderr = open(LOG)`（exec 後重新綁定 fd 1／2 的問題）。實測：`daemonize.py 8124 /tmp/fb_daemon.log` 立即回傳（不再等 pipe 關閉）、連續請求逐筆寫入 log（200／404 皆記錄）。
+- [ ] **app.js 拆模組（長期選項，🟢）**：現約 1750 行單體檔；拆播放器／導覽／轉譜／主頁分檔風險較高，建議 v1.0.4+ 或大改版再做。
+- [x] （✅ 已實作 2026/9/5）README 新增「鍵盤快捷鍵 Keyboard Shortcuts」小節（空白鍵播放／暫停、Esc 依序關閉確認框→PDF 遮罩→浮動面板）。
+- [ ] （可選）音色 program 0/1-based 對照釐清：alphaTab 存 0-based GM（MusicXML 匯入 19→存 18），確認 INSTRUMENTS／簡譜引擎 midi-program 標示是否一致（見 applyInstrument 修復紀錄的 before=18 現象）。
+
+**改版動作**：✅ 已完成（2026/9/6）——`index.html` 的 `window.APP_VERSION` 已改為 `v1.0.3`（實測徽章與 CSS/JS `?v=v1.0.3` 自動帶入），README「版本紀錄」已新增 v1.0.3 一筆（彙整本次全部修復）。剩餘僅發佈動作（如 git commit／tag，視需要再執行）。
+
+## 七、重要路徑速查
 
 ```
 serve.py                  # 啟動伺服器（唯一入口）
 index.html                # 單頁 HTML（六畫面 + 浮動面板）
-js/app.js (約 1050 行)     # 全部前端邏輯
-css/styles.css (約 380 行)
+js/app.js (約 1700 行)     # 全部前端邏輯
+css/styles.css (約 600 行)
 tools/jianpu_to_musicxml.py  # 簡譜轉 MusicXML 引擎（CLI + 函式）
 tools/convert_to_musicxml.py # 索引建立（seed / OMR 匯入）
 data/library.json          # 選曲資料庫（25,931 行）
 library/index.json         # 曲目索引（519 首）
-library/pdfs/              # 下載的原始 PDF（518 份）
+library/pdfs/              # 下載的原始 PDF（519 份）
 library/musicxml/          # seed MusicXML（奇異恩典）
 library/uploads/<id>/      # 使用者上傳檔案 + meta.json
 data/samples/jianpu_sample.txt  # 簡譜記譜示範

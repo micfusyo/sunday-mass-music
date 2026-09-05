@@ -32,6 +32,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import threading
 import time
 import urllib.parse
 
@@ -41,16 +42,20 @@ UPLOAD_DIR = os.path.join(ROOT, "library", "uploads")
 PDF_DIR = os.path.join(ROOT, "library", "pdfs")
 MESSAGES_FILE = os.path.join(ROOT, "data", "messages.json")
 MAX_UPLOAD = 50 * 1024 * 1024  # 50MB
+
+# 留言讀改寫鎖：ThreadingHTTPServer 下防止並發 POST／DELETE 的 read-modify-write 互相覆蓋
+_MSG_LOCK = threading.Lock()
 ID_RE = re.compile(r"^[0-9a-f]{12}$")
 KINDS = {"pdf": "preview.pdf", "musicxml": "play.musicxml"}
 MSG_CATS = {"操作問題", "功能建議", "侵權處理"}
 
 # data/library.json 快取（資料只在 tools 重建時變動，以 mtime 偵測避免失效）
-_LIB_CACHE = {"mtime": -1, "data": None}
+_LIB_CACHE = {"mtime": -1, "data": None, "pdf_urls": None}
 
 
 def _load_library():
-    """讀取 data/library.json（module 級快取，檔案未變動時不重讀）。"""
+    """讀取 data/library.json（module 級快取，檔案未變動時不重讀）。
+    載入時一併建立 pdf url 的 id（sha1[:12]）→ url 對照表，供 _song_pdf_url O(1) 查詢。"""
     p = os.path.join(ROOT, "data", "library.json")
     try:
         mtime = os.path.getmtime(p)
@@ -59,10 +64,19 @@ def _load_library():
     if _LIB_CACHE["data"] is None or mtime != _LIB_CACHE["mtime"]:
         try:
             with open(p, encoding="utf-8") as f:
-                _LIB_CACHE["data"] = json.load(f)
+                lib = json.load(f)
         except Exception:
             return {}
+        _LIB_CACHE["data"] = lib
         _LIB_CACHE["mtime"] = mtime
+        urls = {}
+        for year in ("甲年", "乙年", "丙年"):
+            for sunday in lib.get(year, {}).get("sundays", []):
+                for s in sunday.get("songs", []):
+                    url = s.get("pdf")
+                    if url:
+                        urls.setdefault(hashlib.sha1(url.encode()).hexdigest()[:12], url)
+        _LIB_CACHE["pdf_urls"] = urls
     return _LIB_CACHE["data"]
 
 
@@ -77,22 +91,30 @@ def _load_messages():
 
 
 def _save_messages(msgs):
+    """原子寫入留言：先寫同目錄暫檔再 os.replace 換檔，避免半截 JSON。"""
     os.makedirs(os.path.dirname(MESSAGES_FILE), exist_ok=True)
-    with open(MESSAGES_FILE, "w", encoding="utf-8") as f:
-        json.dump(msgs, f, ensure_ascii=False, indent=2)
+    fd, tmp = tempfile.mkstemp(dir=os.path.dirname(MESSAGES_FILE), suffix=".tmp")
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8") as f:
+            json.dump(msgs, f, ensure_ascii=False, indent=2)
+            f.flush()
+            os.fsync(f.fileno())
+        os.replace(tmp, MESSAGES_FILE)
+    except BaseException:
+        try:
+            os.remove(tmp)
+        except OSError:
+            pass
+        raise
 
 
 def _song_pdf_url(song_id):
     """從 data/library.json 找出該曲目的官方 PDF 網址（以 sha1 前 12 碼對應）。
-    官網死連結以 pdf_utils.PDF_URL_OVERRIDES 覆寫為可用來源（曲目 id 不變）。"""
-    lib = _load_library()
-    for year in ("甲年", "乙年", "丙年"):
-        for sunday in lib.get(year, {}).get("sundays", []):
-            for s in sunday.get("songs", []):
-                url = s.get("pdf")
-                if url and hashlib.sha1(url.encode()).hexdigest()[:12] == song_id:
-                    return pdf_utils.pdf_download_url(song_id, url)
-    return None
+    官網死連結以 pdf_utils.PDF_URL_OVERRIDES 覆寫為可用來源（曲目 id 不變）。
+    查詢用 _load_library 載入時建立的 id → url 對照表（O(1)，不再全量掃描）。"""
+    _load_library()  # 確保對照表已建立（檔案存在時）
+    url = (_LIB_CACHE.get("pdf_urls") or {}).get(song_id)
+    return pdf_utils.pdf_download_url(song_id, url) if url else None
 
 
 def _song_pdf_path(song_id):
@@ -125,7 +147,9 @@ def _ocr_check():
 
 def _ocr_first_page(pdf_path):
     """把 PDF 第一頁轉 PNG 並以 macOS Vision OCR；回傳 tokens 列表，失敗回 None。"""
-    png = os.path.join(tempfile.gettempdir(), f"ocr_{os.getpid()}.png")
+    # 每次用唯一暫存檔名（NamedTemporaryFile）：並發的 OCR 請求不會共用檔名、互相覆蓋或刪除
+    with tempfile.NamedTemporaryFile(suffix=".png", delete=False) as tmp:
+        png = tmp.name
     try:
         render_pdf.render_pdf(pdf_path, png, scale=3)
         proc = subprocess.run(
@@ -160,6 +184,11 @@ class Handler(http.server.SimpleHTTPRequestHandler):
         # 開發用伺服器：一律不讓瀏覽器長久快取，確保改檔後重新整理即生效
         self.send_header("Cache-Control", "no-cache")
         super().end_headers()
+
+    def list_directory(self, path):
+        # 停用目錄列表：沒有 index.html 的目錄請求一律 404，避免暴露 tools/、library/ 等內容
+        self.send_error(404, "Not found")
+        return None
 
     # ---------- 工具 ----------
     def _content_length(self):
@@ -289,13 +318,13 @@ class Handler(http.server.SimpleHTTPRequestHandler):
                 if not pdf_utils.fetch_pdf(url, cached):
                     self._json({"ok": False, "error": "官方 PDF 下載失敗（可能網路不通或來源已失效） Official PDF download failed (network down or source unavailable)"}, 502)
                     return
-            with open(src, "rb") as f:
-                data = f.read()
+            # 串流複製到上傳目錄：不把整份 PDF 讀入記憶體
             os.makedirs(song_dir, exist_ok=True)
-            with open(os.path.join(song_dir, KINDS["pdf"]), "wb") as f:
-                f.write(data)
+            dest_pdf = os.path.join(song_dir, KINDS["pdf"])
+            with open(src, "rb") as fsrc, open(dest_pdf, "wb") as fdest:
+                shutil.copyfileobj(fsrc, fdest)
             meta = self._read_meta(song_dir)
-            meta["pdf"] = {"name": f"official-{song_id}.pdf", "size": len(data), "official": True}
+            meta["pdf"] = {"name": f"official-{song_id}.pdf", "size": os.path.getsize(dest_pdf), "official": True}
             with open(os.path.join(song_dir, "meta.json"), "w", encoding="utf-8") as f:
                 json.dump(meta, f, ensure_ascii=False, indent=2)
             self._json({"ok": True})
@@ -325,11 +354,12 @@ class Handler(http.server.SimpleHTTPRequestHandler):
             if len(name) > 30:
                 self._json({"ok": False, "error": "暱稱過長（上限 30 字） Nickname too long (30 characters max)"}, 400)
                 return
-            msgs = _load_messages()
-            mid = hashlib.sha1(f"{time.time()}|{content}".encode()).hexdigest()[:12]
-            msgs.append({"id": mid, "category": category, "name": name or "匿名",
-                         "content": content, "ts": int(time.time())})
-            _save_messages(msgs)
+            with _MSG_LOCK:
+                msgs = _load_messages()
+                mid = hashlib.sha1(f"{time.time()}|{content}".encode()).hexdigest()[:12]
+                msgs.append({"id": mid, "category": category, "name": name or "匿名",
+                             "content": content, "ts": int(time.time())})
+                _save_messages(msgs)
             self._json({"ok": True, "id": mid})
             return
         if parsed.path == "/api/ocr-prefill":
@@ -395,12 +425,13 @@ class Handler(http.server.SimpleHTTPRequestHandler):
         if parsed.path == "/api/messages":
             q = urllib.parse.parse_qs(parsed.query)
             mid = (q.get("id") or [""])[0]
-            msgs = _load_messages()
-            remain = [m for m in msgs if m.get("id") != mid]
-            if len(remain) == len(msgs):
-                self._json({"ok": False, "error": "找不到該留言 Message not found"}, 404)
-                return
-            _save_messages(remain)
+            with _MSG_LOCK:
+                msgs = _load_messages()
+                remain = [m for m in msgs if m.get("id") != mid]
+                if len(remain) == len(msgs):
+                    self._json({"ok": False, "error": "找不到該留言 Message not found"}, 404)
+                    return
+                _save_messages(remain)
             self._json({"ok": True})
             return
         if parsed.path != "/api/upload":
